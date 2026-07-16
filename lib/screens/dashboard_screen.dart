@@ -1184,8 +1184,9 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
         ],
         lineTouchData: LineTouchData(
           touchTooltipData: LineTouchTooltipData(
-            tooltipBgColor: isDarkMode ? Colors.grey[800]! : Colors.white,
-            tooltipRoundedRadius: 8,
+            getTooltipColor: (touchedSpot) =>
+                isDarkMode ? Colors.grey[800]! : Colors.white,
+            tooltipBorderRadius: BorderRadius.circular(8),
             getTooltipItems: (List<LineBarSpot> touchedBarSpots) {
               return touchedBarSpots.map((barSpot) {
                 final index = barSpot.x.toInt();

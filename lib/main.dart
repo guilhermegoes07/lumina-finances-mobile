@@ -2,20 +2,24 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'screens/welcome_screen.dart';
 import 'models/app_settings.dart';
 import 'models/user_profile.dart';
 import 'models/transaction.dart';
 import 'models/financial_goal.dart';
 import 'models/investment.dart';
-import 'services/database_service.dart';
+import 'config/supabase_config.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  
-  // Inicializar banco de dados
-  await DatabaseService.initDatabase();
-  
+
+  // Inicializar Supabase (backend de auth e dados)
+  await Supabase.initialize(
+    url: SupabaseConfig.url,
+    anonKey: SupabaseConfig.anonKey,
+  );
+
   // Carregar configurações
   final prefs = await SharedPreferences.getInstance();
   final isDarkMode = prefs.getBool('isDarkMode') ?? false;

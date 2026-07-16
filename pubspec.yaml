@@ -39,13 +39,13 @@ dependencies:
   sqflite: ^2.3.3+1
   path: ^1.9.0
   shared_preferences: ^2.2.3
-  intl: 0.18.1
+  intl: ^0.20.2
   flutter_localizations:
     sdk: flutter
   path_provider: ^2.1.2
   csv: ^5.1.1
   crypto: ^3.0.3
-  fl_chart: ^0.60.0
+  fl_chart: ^1.0.0
   pdf: ^3.10.7
   printing: ^5.11.1
   local_auth: ^2.1.8
@@ -53,6 +53,14 @@ dependencies:
   file_picker: ^6.1.1
   permission_handler: ^11.0.1
   share_plus: ^7.2.1
+  supabase_flutter: ^2.16.0
+
+# Overrides para compatibilidade com Flutter 3.44 / Dart 3.12.
+# win32 e pdf_widget_wrapper são dependências transitivas (Windows/PDF) cujas
+# versões antigas não compilam no Dart 3.12. Forçamos versões corrigidas.
+dependency_overrides:
+  win32: ^5.14.0
+  pdf_widget_wrapper: ^1.0.4
 
 dev_dependencies:
   flutter_test:

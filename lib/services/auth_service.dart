@@ -1,85 +1,81 @@
-import 'dart:convert';
-import 'package:shared_preferences/shared_preferences.dart';
-import 'package:crypto/crypto.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
+/// Serviço de autenticação baseado no Supabase Auth.
+///
+/// A API estática (register/login/logout/getCurrentUser/isLoggedIn) foi mantida
+/// idêntica à versão local anterior para não quebrar os pontos de uso espalhados
+/// pelo app. O `name` e o `profileType` ficam guardados no user_metadata.
 class AuthService {
-  static const String usersKey = 'users';
-  static const String loggedUserKey = 'loggedUserEmail';
+  static SupabaseClient get _client => Supabase.instance.client;
 
-  static String _hashPassword(String password) {
-    final bytes = utf8.encode(password);
-    final digest = sha256.convert(bytes);
-    return digest.toString();
-  }
-
-  static Future<List<Map<String, dynamic>>> getAllUsers() async {
-    final prefs = await SharedPreferences.getInstance();
-    final usersJson = prefs.getString(usersKey);
-    if (usersJson == null) return [];
-    final List<dynamic> usersList = jsonDecode(usersJson);
-    return usersList.cast<Map<String, dynamic>>();
-  }
-
-  static Future<void> _saveUsers(List<Map<String, dynamic>> users) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(usersKey, jsonEncode(users));
-  }
-
+  /// Cadastra um novo usuário. Retorna `true` em caso de sucesso.
+  ///
+  /// Observação: se a confirmação de email estiver ativada no projeto Supabase,
+  /// o cadastro é criado mas a sessão só é iniciada após o usuário confirmar o
+  /// email. Nesse caso `getCurrentUser` retornará null até a confirmação.
   static Future<bool> register({
     required String name,
     required String email,
     required String password,
     String profileType = 'Pessoal',
   }) async {
-    final users = await getAllUsers();
-    if (users.any((u) => u['email'] == email)) {
-      return false; // Já existe usuário com esse email
+    try {
+      final response = await _client.auth.signUp(
+        email: email,
+        password: password,
+        data: {
+          'name': name,
+          'profileType': profileType,
+        },
+      );
+      return response.user != null;
+    } on AuthException {
+      return false;
+    } catch (_) {
+      return false;
     }
-    users.add({
-      'name': name,
-      'email': email,
-      'passwordHash': _hashPassword(password),
-      'profileType': profileType,
-    });
-    await _saveUsers(users);
-    await _setLoggedUser(email);
-    return true;
   }
 
+  /// Faz login com email e senha. Retorna `true` em caso de sucesso.
   static Future<bool> login({
     required String email,
     required String password,
   }) async {
-    final users = await getAllUsers();
-    final user = users.firstWhere(
-      (u) => u['email'] == email && u['passwordHash'] == _hashPassword(password),
-      orElse: () => {},
-    );
-    if (user.isEmpty) return false;
-    await _setLoggedUser(email);
-    return true;
+    try {
+      final response = await _client.auth.signInWithPassword(
+        email: email,
+        password: password,
+      );
+      return response.session != null;
+    } on AuthException {
+      return false;
+    } catch (_) {
+      return false;
+    }
   }
 
   static Future<void> logout() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(loggedUserKey);
+    await _client.auth.signOut();
   }
 
+  /// Retorna dados do usuário logado no mesmo formato usado no app antigo
+  /// (`email`, `name`, `profileType`), ou null se não houver sessão.
   static Future<Map<String, dynamic>?> getCurrentUser() async {
-    final prefs = await SharedPreferences.getInstance();
-    final email = prefs.getString(loggedUserKey);
-    if (email == null) return null;
-    final users = await getAllUsers();
-    return users.firstWhere((u) => u['email'] == email, orElse: () => {});
+    final user = _client.auth.currentUser;
+    if (user == null) return null;
+    final meta = user.userMetadata ?? {};
+    return {
+      'id': user.id,
+      'email': user.email,
+      'name': meta['name'] ?? '',
+      'profileType': meta['profileType'] ?? 'Pessoal',
+    };
   }
+
+  /// Id do usuário logado (uuid) — usado como `user_id` nas tabelas.
+  static String? get currentUserId => _client.auth.currentUser?.id;
 
   static Future<bool> isLoggedIn() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getString(loggedUserKey) != null;
+    return _client.auth.currentSession != null;
   }
-
-  static Future<void> _setLoggedUser(String email) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(loggedUserKey, email);
-  }
-} 
+}

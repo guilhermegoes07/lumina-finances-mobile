@@ -64,6 +64,16 @@ class _LoginScreenState extends State<LoginScreen> {
         Navigator.of(context).pushReplacement(
           MaterialPageRoute(builder: (_) => const DashboardScreen()),
         );
+      } else if (mounted) {
+        // Cadastro criado, mas sem sessão ativa: confirmação de e-mail pendente.
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Conta criada! Confirme seu e-mail para poder entrar.',
+            ),
+            duration: Duration(seconds: 5),
+          ),
+        );
       }
     } catch (e) {
       if (mounted) {
