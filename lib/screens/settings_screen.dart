@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:lumina_finances/screens/advanced_settings_screen.dart';
 import 'package:provider/provider.dart';
 import '../models/app_settings.dart';
 import '../models/user_profile.dart';
@@ -12,9 +11,8 @@ import '../models/transaction.dart';
 import '../models/financial_goal.dart';
 import '../services/auth_service.dart';
 import '../services/pdf_service.dart';
-import '../services/biometric_auth_service.dart';
+import '../security/security_settings_screen.dart';
 import 'welcome_screen.dart';
-import 'dart:convert';
 import 'package:printing/printing.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../widgets/responsive.dart';
@@ -281,21 +279,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 context,
                 MaterialPageRoute(
                   builder: (context) => const BankAccountsScreen(),
-                ),
-              );
-            },
-          ),
-          
-          // Configurações Avançadas
-          ListTile(
-            leading: const Icon(Icons.settings),
-            title: const Text('Configurações Avançadas'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const AdvancedSettingsScreen(),
                 ),
               );
             },
@@ -644,164 +627,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ListTile(
             leading: const Icon(Icons.security),
             title: const Text('Segurança'),
-            subtitle: const Text('Proteção por senha e autenticação'),
-            onTap: () {
-              showModalBottomSheet(
-                context: context,
-                builder: (context) => StatefulBuilder(
-                  builder: (context, setState) {
-                    bool biometricEnabled = false;
-                    bool pinEnabled = false;
-                    
-                    return Padding(
-                      padding: const EdgeInsets.all(16.0),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Configurações de Segurança',
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-                          SwitchListTile(
-                            title: const Text('Autenticação Biométrica'),
-                            subtitle: const Text('Usar impressão digital ou Face ID para acessar o app'),
-                            value: biometricEnabled,
-                            onChanged: (value) async {
-                              if (value) {
-                                // Verificar se o dispositivo suporta biometria
-                                final canCheck = await BiometricAuthService.canCheckBiometrics();
-                                if (!canCheck) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                      content: Text('Seu dispositivo não suporta autenticação biométrica'),
-                                      backgroundColor: Colors.red,
-                                    ),
-                                  );
-                                  return;
-                                }
-                                
-                                // Tentar autenticar
-                                final authenticated = await BiometricAuthService.authenticate();
-                                if (authenticated) {
-                                  await BiometricAuthService.enableBiometric();
-                                  setState(() {
-                                    biometricEnabled = true;
-                                  });
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                      content: Text('Autenticação biométrica ativada com sucesso!'),
-                                      backgroundColor: Colors.green,
-                                    ),
-                                  );
-                                } else {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                      content: Text('Falha na autenticação biométrica'),
-                                      backgroundColor: Colors.red,
-                                    ),
-                                  );
-                                }
-                              } else {
-                                await BiometricAuthService.disableBiometric();
-                                setState(() {
-                                  biometricEnabled = false;
-                                });
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text('Autenticação biométrica desativada'),
-                                  ),
-                                );
-                              }
-                            },
-                          ),
-                          SwitchListTile(
-                            title: const Text('Código PIN'),
-                            subtitle: const Text('Usar um código de 4 dígitos para acessar o app'),
-                            value: pinEnabled,
-                            onChanged: (value) async {
-                              if (value) {
-                                Navigator.pop(context);
-                                // Mostrar diálogo para configurar PIN
-                                final pin = await _showPinDialog(context, 'Configurar PIN', 'Digite um PIN de 4 dígitos');
-                                if (pin != null && pin.length == 4) {
-                                  // Confirmar PIN
-                                  final confirmPin = await _showPinDialog(context, 'Confirmar PIN', 'Digite o PIN novamente');
-                                  if (confirmPin == pin) {
-                                    await PinAuthService.setPin(pin);
-                                    setState(() {
-                                      pinEnabled = true;
-                                    });
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(
-                                        content: Text('PIN configurado com sucesso!'),
-                                        backgroundColor: Colors.green,
-                                      ),
-                                    );
-                                  } else {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(
-                                        content: Text('Os PINs não coincidem'),
-                                        backgroundColor: Colors.red,
-                                      ),
-                                    );
-                                  }
-                                }
-                              } else {
-                                Navigator.pop(context);
-                                // Verificar PIN antes de desativar
-                                final pin = await _showPinDialog(context, 'Desativar PIN', 'Digite seu PIN atual');
-                                if (pin != null) {
-                                  final verified = await PinAuthService.verifyPin(pin);
-                                  if (verified) {
-                                    await PinAuthService.removePin();
-                                    setState(() {
-                                      pinEnabled = false;
-                                    });
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(
-                                        content: Text('PIN removido com sucesso'),
-                                      ),
-                                    );
-                                  } else {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(
-                                        content: Text('PIN incorreto'),
-                                        backgroundColor: Colors.red,
-                                      ),
-                                    );
-                                  }
-                                }
-                              }
-                            },
-                          ),
-                          const SizedBox(height: 16),
-                          ElevatedButton(
-                            onPressed: () {
-                              Navigator.pop(context);
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('Configurações salvas'),
-                                ),
-                              );
-                            },
-                            style: ElevatedButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(vertical: 12),
-                              minimumSize: const Size(double.infinity, 0),
-                            ),
-                            child: const Text('Salvar Configurações'),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                ),
-              );
-            },
+            subtitle: const Text('PIN, biometria e bloqueio do app'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                  builder: (_) => const SecuritySettingsScreen()),
+            ),
           ),
           
           const Divider(),
@@ -860,53 +692,4 @@ class _SettingsScreenState extends State<SettingsScreen> {
       )),
     );
   }
-
-  Future<String?> _showPinDialog(BuildContext context, String title, String message) async {
-    final TextEditingController pinController = TextEditingController();
-    
-    return showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(title),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(message),
-            const SizedBox(height: 16),
-            TextField(
-              controller: pinController,
-              keyboardType: TextInputType.number,
-              obscureText: true,
-              maxLength: 4,
-              decoration: const InputDecoration(
-                hintText: '****',
-                border: OutlineInputBorder(),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancelar'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              if (pinController.text.length == 4) {
-                Navigator.pop(context, pinController.text);
-              } else {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('O PIN deve ter 4 dígitos'),
-                    backgroundColor: Colors.red,
-                  ),
-                );
-              }
-            },
-            child: const Text('Confirmar'),
-          ),
-        ],
-      ),
-    );
-  }
-} 
+}

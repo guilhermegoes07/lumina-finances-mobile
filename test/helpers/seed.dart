@@ -12,4 +12,7 @@ Future<void> seedLegacyPrefs(Map<String, Object> values) async {
   FlutterSecureStorage.setMockInitialValues({});
   UserDataRepository.resetForTests();
   await SecurityBootstrap.run();
+  // Nova instância (mesma DEK no armazenamento falso): o Future da DEK é
+  // recriado na zona de quem usar, e não na do runAsync dos testes de widget.
+  UserDataRepository.resetForTests();
 }

@@ -30,10 +30,14 @@ class PasswordHasher {
   final int iterations;
   final int parallelism;
 
+  /// false só em testes de widget (o relógio falso não espera Isolate).
+  final bool useIsolate;
+
   const PasswordHasher({
     this.memory = defaultMemory,
     this.iterations = defaultIterations,
     this.parallelism = defaultParallelism,
+    this.useIsolate = true,
   });
 
   static List<int> _salt() {
@@ -44,9 +48,9 @@ class PasswordHasher {
   static String sha256Hex(String s) =>
       crypto.sha256.convert(utf8.encode(s)).toString();
 
-  static Future<List<int>> _derive(
+  Future<List<int>> _derive(
       String secret, List<int> salt, int m, int t, int p) {
-    return Isolate.run(() async {
+    Future<List<int>> work() async {
       final algo = DartArgon2id(
         memory: m,
         iterations: t,
@@ -58,7 +62,9 @@ class PasswordHasher {
         nonce: salt,
       );
       return key.extractBytes();
-    });
+    }
+
+    return useIsolate ? Isolate.run(work) : work();
   }
 
   Future<Map<String, Object>> _record(String alg, String secret) async {

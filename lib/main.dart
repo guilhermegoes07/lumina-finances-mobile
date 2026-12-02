@@ -9,16 +9,29 @@ import 'models/transaction.dart';
 import 'models/financial_goal.dart';
 import 'models/investment.dart';
 import 'services/database_service.dart';
-import 'package:cryptography_flutter/cryptography_flutter.dart';
+import 'security/app_lock_controller.dart';
+import 'security/lock_gate.dart';
 import 'security/security_bootstrap.dart';
+import 'security/security_service.dart';
+import 'services/session_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  // AES-GCM nativo (Keystore/CryptoKit) quando disponível.
-  FlutterCryptography.enable();
+  // AES-GCM nativo (cryptography_flutter) é registrado automaticamente pelo
+  // plugin; FlutterCryptography.enable() está obsoleto na 2.3.x.
 
   // DEK + migração dos dados em claro para o armazenamento cifrado.
-  await SecurityBootstrap.run();
+  try {
+    await SecurityBootstrap.run();
+  } catch (_) {
+    // Sem armazenamento seguro não há como abrir os dados com segurança.
+    runApp(const _StorageErrorApp());
+    return;
+  }
+
+  // Bloqueio: decide antes do primeiro frame se o app abre bloqueado.
+  final lock = AppLockController(auth: SecurityService.instance);
+  await lock.bootstrap();
 
   // Inicializar banco de dados
   await DatabaseService.initDatabase();
@@ -36,6 +49,7 @@ void main() async {
         ChangeNotifierProvider(create: (_) => TransactionModel()),
         ChangeNotifierProvider(create: (_) => FinancialGoalModel()),
         ChangeNotifierProvider(create: (_) => InvestmentModel()),
+        ChangeNotifierProvider.value(value: lock),
       ],
       child: const LuminaFinancesApp(),
     ),
@@ -50,6 +64,12 @@ class LuminaFinancesApp extends StatelessWidget {
     final appSettings = Provider.of<AppSettings>(context);
 
     return MaterialApp(
+      navigatorKey: appNavigatorKey,
+      scaffoldMessengerKey: appMessengerKey,
+      builder: (context, child) => LockGate(
+        onSignOut: _signOutFromGate,
+        child: child ?? const SizedBox.shrink(),
+      ),
       title: 'Lumina Finances',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
@@ -88,6 +108,43 @@ class LuminaFinancesApp extends StatelessWidget {
         Locale('pt', 'BR'),
       ],
       home: const WelcomeScreen(),
+    );
+  }
+}
+
+/// "Sair da conta" na tela de consentimento.
+Future<void> _signOutFromGate(BuildContext context) async {
+  await SessionService.logout(
+    transactions: Provider.of<TransactionModel>(context, listen: false),
+    goals: Provider.of<FinancialGoalModel>(context, listen: false),
+    investments: Provider.of<InvestmentModel>(context, listen: false),
+    profile: Provider.of<UserProfile>(context, listen: false),
+  );
+  appNavigatorKey.currentState?.pushAndRemoveUntil(
+    MaterialPageRoute(builder: (_) => const WelcomeScreen()),
+    (route) => false,
+  );
+}
+
+class _StorageErrorApp extends StatelessWidget {
+  const _StorageErrorApp();
+
+  @override
+  Widget build(BuildContext context) {
+    return const MaterialApp(
+      debugShowCheckedModeBanner: false,
+      home: Scaffold(
+        body: Center(
+          child: Padding(
+            padding: EdgeInsets.all(24),
+            child: Text(
+              'Não foi possível abrir o armazenamento seguro deste aparelho. '
+              'Feche e abra o app de novo.',
+              textAlign: TextAlign.center,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
