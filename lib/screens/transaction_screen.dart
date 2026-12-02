@@ -12,7 +12,19 @@ class TransactionScreen extends StatefulWidget {
   /// Tipo pré-selecionado ao criar ('income' ou 'expense'). Ignorado na edição.
   final String? initialType;
 
-  const TransactionScreen({super.key, this.transaction, this.initialType});
+  /// Categoria pré-selecionada ao criar, se existir na lista.
+  final String? initialCategory;
+
+  /// Modo primeiro uso: textos do onboarding e opção "Fazer isso depois".
+  final bool onboarding;
+
+  const TransactionScreen({
+    super.key,
+    this.transaction,
+    this.initialType,
+    this.initialCategory,
+    this.onboarding = false,
+  });
 
   @override
   State<TransactionScreen> createState() => _TransactionScreenState();
@@ -71,6 +83,14 @@ class _TransactionScreenState extends State<TransactionScreen> {
         _expenseCategories = expenseCategoriesMap.map((c) => c['name'] as String).toList();
         _incomeCategories = incomeCategoriesMap.map((c) => c['name'] as String).toList();
         
+        final daLista = _transactionType == 'expense'
+            ? _expenseCategories
+            : _incomeCategories;
+        if (_selectedCategory.isEmpty &&
+            widget.initialCategory != null &&
+            daLista.contains(widget.initialCategory)) {
+          _selectedCategory = widget.initialCategory!;
+        }
         if (_selectedCategory.isEmpty) {
           _selectedCategory = _transactionType == 'expense' 
               ? (_expenseCategories.isNotEmpty ? _expenseCategories.first : '')
@@ -145,7 +165,18 @@ class _TransactionScreenState extends State<TransactionScreen> {
     
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.transaction?.id != null ? 'Editar Transação' : 'Adicionar Transação'),
+        title: Text(widget.onboarding
+            ? 'Qual foi seu último gasto?'
+            : (widget.transaction?.id != null
+                ? 'Editar Transação'
+                : 'Adicionar Transação')),
+        actions: [
+          if (widget.onboarding)
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Fazer isso depois'),
+            ),
+        ],
       ),
       body: ResponsiveCenter(maxWidth: 720, child: Form(
         key: _formKey,
@@ -154,6 +185,10 @@ class _TransactionScreenState extends State<TransactionScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              if (widget.onboarding) ...[
+                const Text('Pode ser o café de hoje. Leva 10 segundos.'),
+                const SizedBox(height: 16),
+              ],
               // Abas para tipo de transação
               Row(
                 children: [
@@ -534,9 +569,13 @@ class _TransactionScreenState extends State<TransactionScreen> {
                             isDarkMode ? Colors.white : Colors.white,
                           ),
                         )
-                      : const Text(
-                          'Adicionar Transação',
-                          style: TextStyle(
+                      : Text(
+                          widget.onboarding
+                              ? 'Registrar'
+                              : (widget.transaction?.id != null
+                                  ? 'Salvar alterações'
+                                  : 'Adicionar Transação'),
+                          style: const TextStyle(
                             fontSize: 16,
                             color: Colors.white,
                           ),
