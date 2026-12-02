@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'home_shell.dart';
 import '../models/user_profile.dart';
+import '../security/privacy_policy.dart';
 import '../services/auth_service.dart';
 import '../widgets/responsive.dart';
 
@@ -20,6 +21,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _isLoading = false;
+  bool _consent = false;
 
   @override
   void dispose() {
@@ -41,6 +43,7 @@ class _LoginScreenState extends State<LoginScreen> {
         name: _nameController.text,
         email: _emailController.text,
         password: _passwordController.text,
+        acceptedPolicyVersion: kPrivacyPolicyVersion,
       );
       if (!success) {
         if (mounted) {
@@ -240,12 +243,21 @@ class _LoginScreenState extends State<LoginScreen> {
                       return null;
                     },
                   ),
+                  if (!widget.isLogin) ...[
+                    const SizedBox(height: 24),
+                    const PrivacySummary(),
+                    const SizedBox(height: 8),
+                    ConsentCheckbox(
+                      value: _consent,
+                      onChanged: (v) => setState(() => _consent = v),
+                    ),
+                  ],
                   const SizedBox(height: 32),
                   SizedBox(
                     width: double.infinity,
                     height: 56,
                     child: ElevatedButton(
-                      onPressed: _isLoading
+                      onPressed: _isLoading || (!widget.isLogin && !_consent)
                           ? null
                           : () {
                               if (widget.isLogin) {

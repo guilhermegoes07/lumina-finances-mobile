@@ -16,6 +16,7 @@ import '../security/app_lock_controller.dart';
 import '../security/security_service.dart';
 import '../security/security_settings_screen.dart';
 import 'welcome_screen.dart';
+import 'privacy_screen.dart';
 import 'package:printing/printing.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../widgets/responsive.dart';
@@ -367,32 +368,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ListTile(
             leading: const Icon(Icons.lock_outline),
             title: const Text('Privacidade'),
+            subtitle: const Text('Política e exclusão da conta'),
             trailing: const Icon(Icons.chevron_right),
-            onTap: () {
-              showDialog(
-                context: context,
-                builder: (context) => AlertDialog(
-                  title: const Text('Política de Privacidade'),
-                  content: const SingleChildScrollView(
-                    child: Text(
-                      'O aplicativo Lumina Finances respeita sua privacidade e está comprometido em proteger seus dados pessoais. '
-                      'Todos os dados financeiros são armazenados localmente no seu dispositivo. '
-                      'Não compartilhamos nenhuma informação com terceiros sem seu consentimento explícito.\n\n'
-                      'Importante: nesta versão os dados ficam no armazenamento do aplicativo e ainda não são criptografados. '
-                      'Para proteger suas informações, mantenha o bloqueio de tela do aparelho ativado.\n\n'
-                      'Você pode exportar seus dados em "Relatórios" > "Gerenciar Extrato". '
-                      'A exclusão de conta pelo aplicativo ainda não está disponível.',
-                    ),
-                  ),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.pop(context),
-                      child: const Text('Entendi'),
-                    ),
-                  ],
-                ),
-              );
-            },
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const PrivacyScreen()),
+            ),
           ),
           
           // Ajuda e Suporte
