@@ -61,6 +61,11 @@ dependencies:
 dependency_overrides:
   win32: ^5.14.0
   pdf_widget_wrapper: ^1.0.4
+  # flutter_secure_storage 11.2 puxa o plugin Windows 4.2.x, que exige win32 6
+  # (conflita com o override acima, que file_picker 6/share_plus 7 precisam).
+  # 4.1.0 é a última com win32 5; Windows não é alvo deste app, mas o código
+  # Dart do plugin entra na compilação de todas as plataformas.
+  flutter_secure_storage_windows: 4.1.0
 
 dev_dependencies:
   flutter_test:
