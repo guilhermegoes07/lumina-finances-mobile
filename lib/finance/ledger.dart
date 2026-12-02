@@ -159,7 +159,8 @@ class Ledger {
     );
   }
 
-  /// Saldo no fim de cada mês de [from] até [to] (inclusive).
+  /// Saldo no fim de cada mês de [from] até [to] (inclusive); no mês
+  /// corrente, o saldo de hoje.
   ///
   /// Ordena uma vez e acumula (O(n log n)), para aguentar anos de histórico.
   List<BalancePoint> monthEndSeries(DateTime from, DateTime to) {
@@ -184,9 +185,17 @@ class Ledger {
           !dateOnly(projetadas[iProj].date).isAfter(fim)) {
         somaProj += projetadas[iProj++].signedAmount;
       }
-      final projected = fim.isAfter(today);
-      out.add(BalancePoint(m, projected ? saldoReal + somaProj : saldoReal,
-          projected: projected));
+      // Mês corrente: o ponto é o saldo de hoje (real). Meses seguintes:
+      // previsão com agendados e recorrências.
+      final corrente = m.year == today.year && m.month == today.month;
+      final projected = fim.isAfter(today) && !corrente;
+      final double valor;
+      if (corrente) {
+        valor = balanceAt(today);
+      } else {
+        valor = projected ? saldoReal + somaProj : saldoReal;
+      }
+      out.add(BalancePoint(m, valor, projected: projected));
       m = DateTime(m.year, m.month + 1);
     }
     return out;

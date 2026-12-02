@@ -110,11 +110,17 @@ class _DashboardScreenState extends State<DashboardScreen>
         temAnterior ? percentChange(resumoAnterior.result, resumo.result) : null;
 
     // Gráfico: 6 meses terminando no mês escolhido.
-    final serie = ledger.monthEndSeries(
-        DateTime(_month.year, _month.month - 5), _month);
+    // Começa no primeiro mês com movimento (sem meses vazios antes dele),
+    // com pelo menos 2 pontos.
+    var inicioSerie = DateTime(_month.year, _month.month - 5);
+    if (inicioSerie.isBefore(primeiroMes)) inicioSerie = primeiroMes;
+    if (!inicioSerie.isBefore(_month)) {
+      inicioSerie = DateTime(_month.year, _month.month - 1);
+    }
+    final serie = ledger.monthEndSeries(inicioSerie, _month);
     final resumoHoje = ledger.month(now.year, now.month);
     final previsto = ledger.projectedEndOfMonth;
-    final proximos = ledger.upcoming(days: 60);
+    final proximos = ledger.upcoming(days: 366);
 
     final balanceSection = <Widget>[
       // Saldo Atual
@@ -182,7 +188,7 @@ class _DashboardScreenState extends State<DashboardScreen>
         ...proximos.take(4).map((t) => TransactionTile(transaction: t)),
         if (proximos.length > 4)
           Text(
-            '+ ${proximos.length - 4} nos próximos 60 dias',
+            '+ ${proximos.length - 4} nos próximos 12 meses',
             style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
           ),
       ],
@@ -857,9 +863,12 @@ class _DashboardScreenState extends State<DashboardScreen>
           leftTitles: AxisTitles(
             sideTitles: SideTitles(
               showTitles: true,
-              reservedSize: 40,
+              reservedSize: 64,
               getTitlesWidget: (double value, TitleMeta meta) {
-                if (value == 0) return const SizedBox();
+                // Bordas da escala ficam sem rótulo (sobrepunham o vizinho).
+                if (value == 0 || value == meta.min || value == meta.max) {
+                  return const SizedBox();
+                }
                 return Text(brl.format(value).split(',')[0], style: axisStyle);
               },
             ),

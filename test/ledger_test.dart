@@ -220,7 +220,7 @@ void main() {
       ]);
       final s = l.monthEndSeries(DateTime(2026, 10), DateTime(2027, 1));
       expect(s.map((p) => p.balance), [1000, 900, 900, 700]);
-      expect(s.map((p) => p.projected), [false, false, true, true]);
+      expect(s.map((p) => p.projected), [false, false, false, true]);
     });
   });
 
