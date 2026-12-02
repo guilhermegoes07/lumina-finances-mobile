@@ -12,18 +12,19 @@ import 'services/database_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  
+
   // Inicializar banco de dados
   await DatabaseService.initDatabase();
-  
+
   // Carregar configurações
   final prefs = await SharedPreferences.getInstance();
   final isDarkMode = prefs.getBool('isDarkMode') ?? false;
-  
+
   runApp(
     MultiProvider(
       providers: [
-        ChangeNotifierProvider(create: (_) => AppSettings(isDarkMode: isDarkMode)),
+        ChangeNotifierProvider(
+            create: (_) => AppSettings(isDarkMode: isDarkMode)),
         ChangeNotifierProvider(create: (_) => UserProfile()),
         ChangeNotifierProvider(create: (_) => TransactionModel()),
         ChangeNotifierProvider(create: (_) => FinancialGoalModel()),
@@ -40,14 +41,16 @@ class LuminaFinancesApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final appSettings = Provider.of<AppSettings>(context);
-    
+
     return MaterialApp(
       title: 'Lumina Finances',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
-        primarySwatch: Colors.blue,
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: Colors.blue,
+          brightness: Brightness.light,
+        ),
         fontFamily: 'Roboto',
-        brightness: Brightness.light,
         scaffoldBackgroundColor: Colors.grey[100],
         appBarTheme: const AppBarTheme(
           backgroundColor: Colors.white,
@@ -56,8 +59,10 @@ class LuminaFinancesApp extends StatelessWidget {
         ),
       ),
       darkTheme: ThemeData(
-        brightness: Brightness.dark,
-        primarySwatch: Colors.blue,
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: Colors.blue,
+          brightness: Brightness.dark,
+        ),
         fontFamily: 'Roboto',
         scaffoldBackgroundColor: const Color(0xFF121212),
         appBarTheme: const AppBarTheme(
@@ -78,4 +83,4 @@ class LuminaFinancesApp extends StatelessWidget {
       home: const WelcomeScreen(),
     );
   }
-} 
+}

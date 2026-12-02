@@ -7,6 +7,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:share_plus/share_plus.dart';
 import '../models/transaction.dart';
 import '../services/export_import_service.dart';
+import '../widgets/responsive.dart';
 
 class ReportsScreen extends StatefulWidget {
   const ReportsScreen({Key? key}) : super(key: key);
@@ -393,7 +394,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
       appBar: AppBar(
         title: const Text('Relatórios'),
       ),
-      body: ListView(
+      body: ResponsiveCenter(maxWidth: 1100, child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
           // Filtros de período
@@ -436,7 +437,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
                         child: ElevatedButton.icon(
                           onPressed: _exportTransactions,
                           icon: const Icon(Icons.save_alt, size: 20),
-                          label: const Text('Salvar', style: TextStyle(fontSize: 13)),
+                          label: const FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text('Salvar', maxLines: 1, style: TextStyle(fontSize: 13)),
+                          ),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: Colors.blue,
                             foregroundColor: Colors.white,
@@ -449,7 +453,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
                         child: ElevatedButton.icon(
                           onPressed: _exportAndShareTransactions,
                           icon: const Icon(Icons.share, size: 20),
-                          label: const Text('Compartilhar', style: TextStyle(fontSize: 13)),
+                          label: const FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text('Compartilhar', maxLines: 1, style: TextStyle(fontSize: 13)),
+                          ),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: Colors.purple,
                             foregroundColor: Colors.white,
@@ -462,7 +469,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
                         child: ElevatedButton.icon(
                           onPressed: _importTransactions,
                           icon: const Icon(Icons.file_upload, size: 20),
-                          label: const Text('Importar', style: TextStyle(fontSize: 13)),
+                          label: const FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text('Importar', maxLines: 1, style: TextStyle(fontSize: 13)),
+                          ),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: Colors.green,
                             foregroundColor: Colors.white,
@@ -597,7 +607,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
             ),
           ),
         ],
-      ),
+      )),
     );
   }
 

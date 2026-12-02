@@ -4,6 +4,7 @@ import '../models/bank_account.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
 import '../services/auth_service.dart';
+import '../widgets/responsive.dart';
 
 class BankAccountsScreen extends StatefulWidget {
   const BankAccountsScreen({Key? key}) : super(key: key);
@@ -600,7 +601,7 @@ class _BankAccountsScreenState extends State<BankAccountsScreen> {
       appBar: AppBar(
         title: const Text('Contas Bancárias'),
       ),
-      body: _isLoading
+      body: ResponsiveCenter(maxWidth: 720, child: _isLoading
           ? const Center(
               child: CircularProgressIndicator(),
             )
@@ -696,7 +697,7 @@ class _BankAccountsScreenState extends State<BankAccountsScreen> {
                         ),
                 ),
               ],
-            ),
+            )),
       floatingActionButton: _accounts.isNotEmpty
           ? FloatingActionButton(
               onPressed: () => _showAccountForm(),

@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
 import 'package:provider/provider.dart';
 import '../models/transaction.dart';
+import '../widgets/responsive.dart';
 
 class FinancialGoalsScreen extends StatefulWidget {
   const FinancialGoalsScreen({Key? key}) : super(key: key);
@@ -375,7 +376,7 @@ class _FinancialGoalsScreenState extends State<FinancialGoalsScreen> {
       appBar: AppBar(
         title: const Text('Objetivos Financeiros'),
       ),
-      body: _isLoading
+      body: ResponsiveCenter(maxWidth: 720, child: _isLoading
           ? const Center(
               child: CircularProgressIndicator(),
             )
@@ -548,7 +549,7 @@ class _FinancialGoalsScreenState extends State<FinancialGoalsScreen> {
                           .toList(),
                     ],
                   ],
-                ),
+                )),
       floatingActionButton: !_isLoading
           && goals.isNotEmpty
           ? FloatingActionButton(

@@ -4,6 +4,7 @@ import '../models/transaction.dart';
 import '../models/user_profile.dart';
 import '../models/financial_goal.dart';
 import 'package:intl/intl.dart';
+import '../widgets/responsive.dart';
 
 class AIAssistantScreen extends StatefulWidget {
   const AIAssistantScreen({super.key});
@@ -908,7 +909,7 @@ class _AIAssistantScreenState extends State<AIAssistantScreen> {
           ],
         ),
       ),
-      body: Column(
+      body: ResponsiveCenter(maxWidth: 720, child: Column(
         children: [
           // Lista de mensagens
           Expanded(
@@ -1067,7 +1068,7 @@ class _AIAssistantScreenState extends State<AIAssistantScreen> {
             ),
           ),
         ],
-      ),
+      )),
     );
   }
 }

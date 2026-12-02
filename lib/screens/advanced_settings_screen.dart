@@ -16,6 +16,7 @@ import 'login_screen.dart';
 import '../models/transaction.dart';
 import '../models/financial_goal.dart';
 import 'package:printing/printing.dart';
+import '../widgets/responsive.dart';
 
 class AdvancedSettingsScreen extends StatefulWidget {
   final String? initialTab;
@@ -230,7 +231,7 @@ class _AdvancedSettingsScreenState extends State<AdvancedSettingsScreen> {
       appBar: AppBar(
         title: const Text('Configurações'),
       ),
-      body: ListView(
+      body: ResponsiveCenter(maxWidth: 720, child: ListView(
         padding: const EdgeInsets.all(16.0),
         children: [
           // Cabeçalho com informações do usuário
@@ -392,7 +393,7 @@ class _AdvancedSettingsScreenState extends State<AdvancedSettingsScreen> {
           
           const SizedBox(height: 24),
         ],
-      ),
+      )),
     );
   }
 } 

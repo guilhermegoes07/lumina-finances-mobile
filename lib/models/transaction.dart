@@ -228,8 +228,12 @@ class TransactionModel extends ChangeNotifier {
     String? category,
   }) {
     final filteredTransactions = _transactions.where((t) {
-      final isInDateRange = t.date.isAfter(startDate) && 
-                           t.date.isBefore(endDate.add(const Duration(days: 1)));
+      // Início inclusivo (a meia-noite do dia 1 conta) e fim exclusivo no dia
+      // seguinte ao endDate, para incluir o último dia inteiro.
+      final start = DateTime(startDate.year, startDate.month, startDate.day);
+      final endExclusive = DateTime(endDate.year, endDate.month, endDate.day + 1);
+      final isInDateRange =
+          !t.date.isBefore(start) && t.date.isBefore(endExclusive);
       final matchesCategory = category == null || t.category == category;
       return isInDateRange && matchesCategory;
     }).toList();

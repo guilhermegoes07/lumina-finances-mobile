@@ -3,11 +3,15 @@ import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import '../models/transaction.dart';
 import '../services/database_service.dart';
+import '../widgets/responsive.dart';
 
 class TransactionScreen extends StatefulWidget {
   final Transaction? transaction;
-  
-  const TransactionScreen({super.key, this.transaction});
+
+  /// Tipo pré-selecionado ao criar ('income' ou 'expense'). Ignorado na edição.
+  final String? initialType;
+
+  const TransactionScreen({super.key, this.transaction, this.initialType});
 
   @override
   State<TransactionScreen> createState() => _TransactionScreenState();
@@ -33,6 +37,9 @@ class _TransactionScreenState extends State<TransactionScreen> {
     super.initState();
     _loadCategories();
     
+    if (widget.transaction == null && widget.initialType != null) {
+      _transactionType = widget.initialType!;
+    }
     if (widget.transaction != null) {
       _titleController.text = widget.transaction!.title;
       _amountController.text = widget.transaction!.amount.toString();
@@ -99,7 +106,7 @@ class _TransactionScreenState extends State<TransactionScreen> {
         description: _descriptionController.text,
       );
       
-      if (widget.transaction != null) {
+      if (widget.transaction?.id != null) {
         await transactionModel.updateTransaction(transaction);
       } else {
         await transactionModel.addTransaction(transaction);
@@ -136,9 +143,9 @@ class _TransactionScreenState extends State<TransactionScreen> {
     
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.transaction != null ? 'Editar Transação' : 'Adicionar Transação'),
+        title: Text(widget.transaction?.id != null ? 'Editar Transação' : 'Adicionar Transação'),
       ),
-      body: Form(
+      body: ResponsiveCenter(maxWidth: 720, child: Form(
         key: _formKey,
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(16.0),
@@ -153,9 +160,6 @@ class _TransactionScreenState extends State<TransactionScreen> {
                   ),
                   Expanded(
                     child: _buildTypeTab('Saída', 'expense'),
-                  ),
-                  Expanded(
-                    child: _buildTypeTab('Objetivo', 'goal'),
                   ),
                 ],
               ),
@@ -518,7 +522,7 @@ class _TransactionScreenState extends State<TransactionScreen> {
             ],
           ),
         ),
-      ),
+      )),
     );
   }
 

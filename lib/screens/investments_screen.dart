@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../models/investment.dart';
 import '../models/transaction.dart';
 import 'portfolio_screen.dart';
+import '../widgets/responsive.dart';
 
 class InvestmentsScreen extends StatefulWidget {
   const InvestmentsScreen({super.key});
@@ -209,9 +210,15 @@ class _InvestmentsScreenState extends State<InvestmentsScreen> {
             label,
             style: const TextStyle(fontSize: 14, color: Colors.grey),
           ),
-          Text(
-            value,
-            style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: color),
+          const SizedBox(width: 12),
+          Flexible(
+            child: Text(
+              value,
+              textAlign: TextAlign.end,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                  fontSize: 14, fontWeight: FontWeight.bold, color: color),
+            ),
           ),
         ],
       ),
@@ -413,7 +420,7 @@ class _InvestmentsScreenState extends State<InvestmentsScreen> {
           ),
         ],
       ),
-      body: Column(
+      body: ResponsiveCenter(maxWidth: 1100, child: Column(
         children: [
           // Header com saldo
           Container(
@@ -560,7 +567,7 @@ class _InvestmentsScreenState extends State<InvestmentsScreen> {
                   ),
           ),
         ],
-      ),
+      )),
     );
   }
 } 

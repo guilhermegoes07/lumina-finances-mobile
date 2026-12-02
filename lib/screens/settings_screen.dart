@@ -17,6 +17,9 @@ import 'welcome_screen.dart';
 import 'dart:convert';
 import 'package:printing/printing.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../widgets/responsive.dart';
+import '../models/investment.dart';
+import '../services/session_service.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -86,7 +89,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       appBar: AppBar(
         title: const Text('Configurações'),
       ),
-      body: ListView(
+      body: ResponsiveCenter(maxWidth: 720, child: ListView(
         children: [
           // Informações de perfil
           Padding(
@@ -323,8 +326,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       'O aplicativo Lumina Finances respeita sua privacidade e está comprometido em proteger seus dados pessoais. '
                       'Todos os dados financeiros são armazenados localmente no seu dispositivo. '
                       'Não compartilhamos nenhuma informação com terceiros sem seu consentimento explícito.\n\n'
-                      'Seus dados são criptografados e protegidos usando os mais altos padrões de segurança. '
-                      'Você sempre tem controle total sobre seus dados e pode exportá-los ou apagá-los a qualquer momento.',
+                      'Importante: nesta versão os dados ficam no armazenamento do aplicativo e ainda não são criptografados. '
+                      'Para proteger suas informações, mantenha o bloqueio de tela do aparelho ativado.\n\n'
+                      'Você pode exportar seus dados em "Relatórios" > "Gerenciar Extrato". '
+                      'A exclusão de conta pelo aplicativo ainda não está disponível.',
                     ),
                   ),
                   actions: [
@@ -427,7 +432,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                       'Posso exportar meus dados?',
                                       style: TextStyle(fontWeight: FontWeight.bold),
                                     ),
-                                    Text('Sim, vá em "Configurações" > "Exportar Dados" para baixar seus dados em formato CSV.'),
+                                    Text('Sim. Em "Relatórios" > "Gerenciar Extrato" você salva ou compartilha suas transações, e em "Configurações" > "Exportar Dados" gera um relatório em PDF.'),
                                   ],
                                 ),
                               ),
@@ -521,7 +526,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ListTile(
             leading: const Icon(Icons.file_download_outlined),
             title: const Text('Exportar Dados'),
-            subtitle: const Text('Exportar transações em CSV ou PDF'),
+            subtitle: const Text('Gerar relatório em PDF'),
             onTap: () {
               showModalBottomSheet(
                 context: context,
@@ -537,31 +542,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                     ),
                     const Divider(),
-                    ListTile(
-                      leading: const Icon(Icons.description_outlined),
-                      title: const Text('Exportar como CSV'),
-                      onTap: () async {
-                        Navigator.pop(context);
-                        
-                        // Mostrar indicador de progresso
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Exportando dados...'),
-                            duration: Duration(seconds: 1),
-                          ),
-                        );
-                        
-                        // Simulação de exportação
-                        await Future.delayed(const Duration(seconds: 2));
-                        if (mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Dados exportados com sucesso para Downloads/lumina_finances.csv'),
-                            ),
-                          );
-                        }
-                      },
-                    ),
                     ListTile(
                       leading: const Icon(Icons.picture_as_pdf_outlined),
                       title: const Text('Exportar como PDF'),
@@ -841,25 +821,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
             padding: const EdgeInsets.all(16.0),
             child: ElevatedButton(
               onPressed: () async {
+                // Captura tudo que depende do context antes do primeiro await.
+                final navigator = Navigator.of(context);
+                final messenger = ScaffoldMessenger.of(context);
                 try {
-                  // Forçar logout removendo a chave do usuário
-                  final prefs = await SharedPreferences.getInstance();
-                  await prefs.remove('loggedUserEmail');
-                  
-                  // Resetar todos os Providers
-                  TransactionModel.reset(context);
-                  FinancialGoalModel.reset(context);
-                  final userProfile = Provider.of<UserProfile>(context, listen: false);
-                  userProfile.updateProfile(name: '', email: '', profileType: 'Pessoal', avatarUrl: '');
-                  
+                  // Encerra a sessão e limpa os dados de TODOS os models
+                  // (transações, metas, carteira e perfil).
+                  await SessionService.logout(
+                    transactions: Provider.of<TransactionModel>(context, listen: false),
+                    goals: Provider.of<FinancialGoalModel>(context, listen: false),
+                    investments: Provider.of<InvestmentModel>(context, listen: false),
+                    profile: Provider.of<UserProfile>(context, listen: false),
+                  );
+
                   // Forçar navegação para a tela de boas-vindas
-                  Navigator.pushAndRemoveUntil(
-                      context,
+                  navigator.pushAndRemoveUntil(
                     MaterialPageRoute(builder: (context) => const WelcomeScreen()),
                       (route) => false,
                     );
                 } catch (e) {
-                  ScaffoldMessenger.of(context).showSnackBar(
+                  messenger.showSnackBar(
                     SnackBar(content: Text('Erro ao sair: $e')),
                   );
                 }
@@ -886,7 +867,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
         ],
-      ),
+      )),
     );
   }
 

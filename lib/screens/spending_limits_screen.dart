@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
 import '../services/auth_service.dart';
+import '../widgets/responsive.dart';
 
 class SpendingLimit {
   final String category;
@@ -408,7 +409,7 @@ class _SpendingLimitsScreenState extends State<SpendingLimitsScreen> {
       appBar: AppBar(
         title: const Text('Limites de Gastos'),
       ),
-      body: _isLoading
+      body: ResponsiveCenter(maxWidth: 720, child: _isLoading
           ? const Center(
               child: CircularProgressIndicator(),
             )
@@ -534,7 +535,7 @@ class _SpendingLimitsScreenState extends State<SpendingLimitsScreen> {
                 
                 const SizedBox(height: 16),
               ],
-            ),
+            )),
       floatingActionButton: FloatingActionButton(
         onPressed: _addLimit,
         child: const Icon(Icons.add),

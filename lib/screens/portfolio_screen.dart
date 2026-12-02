@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import '../models/investment.dart';
 import '../models/app_settings.dart';
+import '../widgets/responsive.dart';
 
 class PortfolioScreen extends StatefulWidget {
   const PortfolioScreen({super.key});
@@ -31,7 +32,7 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
         title: const Text('Meu Portfólio'),
         elevation: 0,
       ),
-      body: userInvestments.isEmpty
+      body: ResponsiveCenter(maxWidth: 1100, child: userInvestments.isEmpty
           ? _buildEmptyState()
           : SingleChildScrollView(
               child: Column(
@@ -142,7 +143,7 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
                   ),
                 ],
               ),
-            ),
+            )),
     );
   }
 

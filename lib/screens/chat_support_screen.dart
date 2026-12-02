@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import '../widgets/responsive.dart';
 
 class ChatSupportScreen extends StatefulWidget {
   const ChatSupportScreen({super.key});
@@ -145,7 +146,8 @@ class _ChatSupportScreenState extends State<ChatSupportScreen> {
           '• Autenticação Biométrica: Use sua impressão digital ou Face ID para acessar o app\n'
           '• PIN de 4 dígitos: Configure um código de segurança\n\n'
           'Para ativar, vá em Configurações > Segurança e escolha sua opção preferida.\n\n'
-          'Seus dados são criptografados e armazenados com segurança no dispositivo.';
+          'Seus dados ficam armazenados apenas neste dispositivo. Nesta versão eles ainda não são criptografados, '
+          'então mantenha o bloqueio de tela do aparelho ativado.';
     }
 
     if (lowerMessage.contains('saldo') || lowerMessage.contains('balanço')) {
@@ -224,7 +226,7 @@ class _ChatSupportScreenState extends State<ChatSupportScreen> {
           ),
         ],
       ),
-      body: Column(
+      body: ResponsiveCenter(maxWidth: 720, child: Column(
         children: [
           // Lista de mensagens
           Expanded(
@@ -316,7 +318,7 @@ class _ChatSupportScreenState extends State<ChatSupportScreen> {
             ),
           ),
         ],
-      ),
+      )),
     );
   }
 
