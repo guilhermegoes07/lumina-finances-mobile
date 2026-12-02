@@ -1,9 +1,10 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:lumina_finances/models/transaction.dart';
 import 'package:lumina_finances/services/recurrence_service.dart';
+
+import 'helpers/seed.dart';
 
 class _MemStore implements RecurrenceStateStore {
   Map<String, String> data = {};
@@ -16,7 +17,7 @@ class _MemStore implements RecurrenceStateStore {
 const _e = 'a@teste.dev';
 
 Future<TransactionModel> _model(List<Transaction> txs) async {
-  SharedPreferences.setMockInitialValues({
+  await seedLegacyPrefs({
     'users': jsonEncode([
       {'name': 'A', 'email': _e, 'passwordHash': '', 'profileType': 'Pessoal'}
     ]),

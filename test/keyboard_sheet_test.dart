@@ -3,21 +3,22 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:lumina_finances/models/financial_goal.dart';
 import 'package:lumina_finances/models/transaction.dart';
 import 'package:lumina_finances/screens/financial_goals_screen.dart';
 
+import 'helpers/seed.dart';
+
 void main() {
   testWidgets('formulário de nova meta fica acima do teclado', (tester) async {
     const e = 'a@teste.dev';
-    SharedPreferences.setMockInitialValues({
+    await tester.runAsync(() => seedLegacyPrefs({
       'users': jsonEncode([
         {'name': 'A', 'email': e, 'passwordHash': '', 'profileType': 'Pessoal'}
       ]),
       'loggedUserEmail': e,
-    });
+    }));
     // iPhone (390x844 pontos) com teclado de 340 pontos.
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;

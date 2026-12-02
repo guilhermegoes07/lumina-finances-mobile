@@ -136,14 +136,14 @@ void main() {
   group('Gráfico do dashboard', () {
     testWidgets('dois meses só com despesas não quebram o gráfico',
         (tester) async {
-      SharedPreferences.setMockInitialValues({
+      await tester.runAsync(() => seedLegacyPrefs({
         'users': '[${_user(_a)}]',
         'loggedUserEmail': _a,
         'transactions_$_a': [
           _tx(1, DateTime(2026, 10, 5)),
           _tx(2, DateTime(2026, 11, 5)),
         ],
-      });
+      }));
       tester.view.physicalSize = const Size(1600, 1200);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -165,23 +165,34 @@ void main() {
 
   group('Assistente', () {
     testWidgets('usuário sem receitas não quebra o assistente', (tester) async {
-      SharedPreferences.setMockInitialValues({
+      await tester.runAsync(() => seedLegacyPrefs({
         'users': '[${_user(_a)}]',
         'loggedUserEmail': _a,
         'transactions_$_a': [_tx(1, DateTime(2026, 11, 5))],
-      });
+      }));
       tester.view.physicalSize = const Size(1600, 1200);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      final transactions = TransactionModel();
-      await tester.runAsync(() => transactions.loadTransactions());
+      // Todos os models carregam em tempo real (o armazenamento cifrado não
+      // termina dentro do relógio simulado do teste).
+      late TransactionModel transactions;
+      late FinancialGoalModel goals;
+      late InvestmentModel investments;
+      await tester.runAsync(() async {
+        transactions = TransactionModel();
+        goals = FinancialGoalModel();
+        investments = InvestmentModel();
+        await transactions.loadTransactions();
+        await goals.loadGoals();
+        await investments.loadUserInvestments();
+      });
 
       await tester.pumpWidget(MultiProvider(
         providers: [
           ChangeNotifierProvider(create: (_) => UserProfile(name: 'A')),
           ChangeNotifierProvider.value(value: transactions),
-          ChangeNotifierProvider(create: (_) => FinancialGoalModel()),
-          ChangeNotifierProvider(create: (_) => InvestmentModel()),
+          ChangeNotifierProvider.value(value: goals),
+          ChangeNotifierProvider.value(value: investments),
         ],
         child: const MaterialApp(home: AIAssistantScreen()),
       ));
