@@ -1,14 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:intl/intl.dart';
 import '../models/transaction.dart';
 import '../models/user_profile.dart';
 import '../models/financial_goal.dart';
 import 'transaction_screen.dart';
 import 'settings_screen.dart';
 import 'financial_goals_screen.dart';
-import 'reports_screen.dart';
-import 'investments_screen.dart';
 import '../services/auth_service.dart';
 import 'login_screen.dart';
 import 'package:fl_chart/fl_chart.dart';
@@ -21,6 +18,8 @@ import '../widgets/transaction_tile.dart';
 import 'transactions_screen.dart';
 import 'home_shell.dart';
 import '../widgets/user_avatar.dart';
+import '../theme/app_theme.dart';
+import '../utils/money.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -31,9 +30,6 @@ class DashboardScreen extends StatefulWidget {
 
 class _DashboardScreenState extends State<DashboardScreen>
     with SingleTickerProviderStateMixin {
-  final _moneyFormat = NumberFormat.currency(locale: 'pt_BR', symbol: 'R\$');
-  final _percentFormat =
-      NumberFormat.decimalPercentPattern(locale: 'pt_BR', decimalDigits: 1);
 
   @override
   void initState() {
@@ -113,6 +109,9 @@ class _DashboardScreenState extends State<DashboardScreen>
     final transactionModel = Provider.of<TransactionModel>(context);
     final userProfile = Provider.of<UserProfile>(context);
     final goalModel = Provider.of<FinancialGoalModel>(context);
+    final cs = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
+    final app = AppColors.of(context);
 
     // Visão mensal dinâmica
     final monthlySummary = _getMonthlySummary(transactionModel.transactions);
@@ -127,60 +126,47 @@ class _DashboardScreenState extends State<DashboardScreen>
 
     final balanceSection = <Widget>[
       // Saldo Atual
-      Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Theme.of(context).cardColor,
-          borderRadius: BorderRadius.circular(12),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.05),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Saldo Atual',
-              style: TextStyle(
-                fontSize: 14,
-                color: Theme.of(context).brightness == Brightness.dark
-                    ? Colors.white70
-                    : Colors.grey[600],
+      Card(
+        child: Padding(
+          padding: AppSpacing.card,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Saldo Atual',
+                style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
               ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              _moneyFormat.format(transactionModel.balance),
-              style: const TextStyle(
-                fontSize: 28,
-                fontWeight: FontWeight.bold,
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                brl.format(transactionModel.balance),
+                style: AppTypography.money(tt.displaySmall),
               ),
-            ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                _buildSummaryItem(
-                  'Entradas',
-                  _moneyFormat.format(transactionModel.incomes
-                      .fold(0.0, (sum, item) => sum + item.amount)),
-                  Colors.green,
-                  'income',
-                ),
-                const SizedBox(width: 16),
-                _buildSummaryItem(
-                  'Saídas',
-                  _moneyFormat.format(transactionModel.expenses
-                      .fold(0.0, (sum, item) => sum + item.amount)),
-                  Colors.red,
-                  'expense',
-                ),
-              ],
-            ),
-          ],
+              const SizedBox(height: AppSpacing.lg),
+              Row(
+                children: [
+                  _buildSummaryItem(
+                    'Entradas',
+                    brl.format(transactionModel.incomes
+                        .fold(0.0, (sum, item) => sum + item.amount)),
+                    app.incomeContainer,
+                    app.onIncomeContainer,
+                    Icons.south_west,
+                    'income',
+                  ),
+                  const SizedBox(width: AppSpacing.lg),
+                  _buildSummaryItem(
+                    'Saídas',
+                    brl.format(transactionModel.expenses
+                        .fold(0.0, (sum, item) => sum + item.amount)),
+                    app.expenseContainer,
+                    app.onExpenseContainer,
+                    Icons.north_east,
+                    'expense',
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     ];
@@ -192,16 +178,7 @@ class _DashboardScreenState extends State<DashboardScreen>
           Padding(
             padding:
                 const EdgeInsets.only(left: 0.8), // Aproximadamente 0.05rem
-            child: Text(
-              'Metas',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: Theme.of(context).brightness == Brightness.dark
-                    ? Colors.white
-                    : Colors.black87,
-              ),
-            ),
+            child: Text('Metas', style: tt.titleMedium),
           ),
           TextButton(
             onPressed: () {
@@ -230,166 +207,117 @@ class _DashboardScreenState extends State<DashboardScreen>
           Padding(
             padding:
                 const EdgeInsets.only(left: 0.8), // Aproximadamente 0.05rem
-            child: Text(
-              'Visão Mensal',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: Theme.of(context).brightness == Brightness.dark
-                    ? Colors.white
-                    : Colors.black87,
-              ),
-            ),
+            child: Text('Visão Mensal', style: tt.titleMedium),
           ),
         ],
       ),
 
-      const SizedBox(height: 16),
+      const SizedBox(height: AppSpacing.lg),
 
-      Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Theme.of(context).cardColor,
-          borderRadius: BorderRadius.circular(12),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.05),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Resultado do mês',
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: Theme.of(context).brightness == Brightness.dark
-                            ? Colors.white70
-                            : Colors.grey[600],
+      Card(
+        child: Padding(
+          padding: AppSpacing.card,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Resultado do mês',
+                        style:
+                            tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
                       ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      _moneyFormat.format(resultadoMes),
-                      style: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        brl.format(resultadoMes),
+                        style: AppTypography.money(tt.titleLarge),
                       ),
-                    ),
-                  ],
-                ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(
-                      'Variação',
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: Theme.of(context).brightness == Brightness.dark
-                            ? Colors.white70
-                            : Colors.grey[600],
+                    ],
+                  ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(
+                        'Variação',
+                        style:
+                            tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
                       ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      formatPercentChange(variacao),
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                        color: variacao == null
-                            ? Colors.grey
-                            : (variacao >= 0 ? Colors.green : Colors.red),
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        formatPercentChange(variacao),
+                        style: AppTypography.money(tt.titleLarge).copyWith(
+                          color: variacao == null
+                              ? cs.onSurfaceVariant
+                              : app.signed(variacao),
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-
-            const SizedBox(height: 24),
-
-            Padding(
-              padding:
-                  const EdgeInsets.only(left: 0.8), // Aproximadamente 0.05rem
-              child: Text(
-                'Evolução do saldo',
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 14,
-                  color: Theme.of(context).brightness == Brightness.dark
-                      ? Colors.white
-                      : Colors.black87,
-                ),
+                    ],
+                  ),
+                ],
               ),
-            ),
 
-            const SizedBox(height: 16),
+              const SizedBox(height: AppSpacing.xl),
 
-            monthlySummary.length >= 2
-                ? Container(
-                    height: 200,
-                    width: double.infinity,
-                    padding: const EdgeInsets.only(right: 16, top: 16),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).brightness == Brightness.dark
-                          ? Colors.grey[
-                              850] // Fundo levemente mais claro para o gráfico no modo escuro
-                          : Theme.of(context).cardColor,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Theme.of(context).brightness == Brightness.dark
-                          ? Border.all(color: Colors.grey[700]!, width: 1)
-                          : null,
-                    ),
-                    child: _buildMonthlyChart(monthlySummary),
-                  )
-                : Container(
-                    height: 120,
-                    width: double.infinity,
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).cardColor,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Center(
-                      child: Text(
-                        'Dados insuficientes para gerar o gráfico',
-                        style: TextStyle(
-                          color: Theme.of(context).brightness == Brightness.dark
-                              ? Colors.white70
-                              : Colors.black87,
+              Padding(
+                padding:
+                    const EdgeInsets.only(left: 0.8), // Aproximadamente 0.05rem
+                child: Text('Evolução do saldo', style: tt.titleSmall),
+              ),
+
+              const SizedBox(height: AppSpacing.lg),
+
+              monthlySummary.length >= 2
+                  ? Semantics(
+                      label: _chartSemanticsLabel(monthlySummary),
+                      child: ExcludeSemantics(
+                        child: SizedBox(
+                          height: 200,
+                          width: double.infinity,
+                          child: Padding(
+                            padding: const EdgeInsets.only(
+                                right: AppSpacing.lg, top: AppSpacing.lg),
+                            child: _buildMonthlyChart(monthlySummary),
+                          ),
+                        ),
+                      ),
+                    )
+                  : SizedBox(
+                      height: 64,
+                      width: double.infinity,
+                      child: Center(
+                        child: Text(
+                          'Dados insuficientes para gerar o gráfico',
+                          style: tt.bodyMedium
+                              ?.copyWith(color: cs.onSurfaceVariant),
                         ),
                       ),
                     ),
-                  ),
 
-            const SizedBox(height: 16),
+              const SizedBox(height: AppSpacing.lg),
 
-            // Lista de meses reais
-            ...monthlySummary.take(6).toList().asMap().entries.map((e) {
-              final m = e.value;
-              final i = e.key;
-              final anterior = i + 1 < monthlySummary.length
-                  ? monthlySummary[i + 1]['value'] as double
-                  : null;
-              return _buildMonthItem(
-                  m['label'],
-                  m['value'],
-                  transactionModel
-                      .getTransactionsByMonth(m['date'].year, m['date'].month)
-                      .length,
-                  anterior == null
-                      ? null
-                      : percentChange(anterior, m['value'] as double));
-            }),
-          ],
+              // Lista de meses reais
+              ...monthlySummary.take(6).toList().asMap().entries.map((e) {
+                final m = e.value;
+                final i = e.key;
+                final anterior = i + 1 < monthlySummary.length
+                    ? monthlySummary[i + 1]['value'] as double
+                    : null;
+                return _buildMonthItem(
+                    m['label'],
+                    m['value'],
+                    transactionModel
+                        .getTransactionsByMonth(m['date'].year, m['date'].month)
+                        .length,
+                    anterior == null
+                        ? null
+                        : percentChange(anterior, m['value'] as double));
+              }),
+            ],
+          ),
         ),
       ),
     ];
@@ -401,16 +329,7 @@ class _DashboardScreenState extends State<DashboardScreen>
           Padding(
             padding:
                 const EdgeInsets.only(left: 0.8), // Aproximadamente 0.05rem
-            child: Text(
-              'Últimas Transações',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: Theme.of(context).brightness == Brightness.dark
-                    ? Colors.white
-                    : Colors.black87,
-              ),
-            ),
+            child: Text('Últimas Transações', style: tt.titleMedium),
           ),
           TextButton(
             onPressed: () {
@@ -425,7 +344,7 @@ class _DashboardScreenState extends State<DashboardScreen>
         ],
       ),
 
-      const SizedBox(height: 8),
+      const SizedBox(height: AppSpacing.sm),
 
       if (transactionModel.transactions.isEmpty)
         _buildEmptyTransactionsCard()
@@ -442,7 +361,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     final Widget content;
     if (isWide) {
       content = ListView(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(AppSpacing.xl),
         children: [
           Center(
             child: ConstrainedBox(
@@ -456,14 +375,14 @@ class _DashboardScreenState extends State<DashboardScreen>
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         ...balanceSection,
-                        const SizedBox(height: 24),
+                        const SizedBox(height: AppSpacing.xl),
                         ...goalsSection,
-                        const SizedBox(height: 24),
+                        const SizedBox(height: AppSpacing.xl),
                         ...transactionsSection,
                       ],
                     ),
                   ),
-                  const SizedBox(width: 24),
+                  const SizedBox(width: AppSpacing.xl),
                   Expanded(
                     flex: 6,
                     child: Column(
@@ -481,16 +400,16 @@ class _DashboardScreenState extends State<DashboardScreen>
       content = ResponsiveCenter(
         maxWidth: 720,
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(AppSpacing.lg),
           children: [
             ...balanceSection,
-            const SizedBox(height: 24),
+            const SizedBox(height: AppSpacing.xl),
             ...goalsSection,
-            const SizedBox(height: 24),
+            const SizedBox(height: AppSpacing.xl),
             ...monthlySection,
-            const SizedBox(height: 24),
+            const SizedBox(height: AppSpacing.xl),
             ...transactionsSection,
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.lg),
           ],
         ),
       );
@@ -503,23 +422,23 @@ class _DashboardScreenState extends State<DashboardScreen>
         automaticallyImplyLeading: false,
         title: Row(
           children: [
-            Flexible(
+            const Flexible(
               child: Text(
                 'Lumina Finances',
-                style: const TextStyle(fontWeight: FontWeight.bold),
                 overflow: TextOverflow.ellipsis,
               ),
             ),
-            const SizedBox(width: 4),
+            const SizedBox(width: AppSpacing.xs),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.sm, vertical: AppSpacing.xxs),
               decoration: BoxDecoration(
-                color: Colors.grey[200],
-                borderRadius: BorderRadius.circular(12),
+                color: cs.secondaryContainer,
+                borderRadius: BorderRadius.circular(AppRadius.md),
               ),
               child: Text(
                 userProfile.profileType,
-                style: TextStyle(fontSize: 12, color: Colors.black),
+                style: tt.labelMedium?.copyWith(color: cs.onSecondaryContainer),
               ),
             ),
           ],
@@ -528,9 +447,7 @@ class _DashboardScreenState extends State<DashboardScreen>
           IconButton(
             icon: Icon(
               Icons.psychology_alt_outlined,
-              color: Theme.of(context).brightness == Brightness.dark
-                  ? Colors.blueAccent[100]
-                  : Colors.blue,
+              color: cs.primary,
             ),
             tooltip: 'Assistente de IA',
             onPressed: () {
@@ -564,65 +481,80 @@ class _DashboardScreenState extends State<DashboardScreen>
     );
   }
 
-  Widget _buildSummaryItem(
-      String title, String value, Color color, String transactionType) {
-    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
+  String _chartSemanticsLabel(List<Map<String, dynamic>> summary) {
+    final ordered = List<Map<String, dynamic>>.from(summary)
+      ..sort((a, b) => (a['date'] as DateTime).compareTo(b['date'] as DateTime));
+    final first = ordered.first;
+    final last = ordered.last;
+    return 'Gráfico de linha: evolução do saldo mensal de ${first['label']} '
+        '(${brl.format(first['value'])}) a ${last['label']} '
+        '(${brl.format(last['value'])})';
+  }
+
+  Widget _buildSummaryItem(String title, String value, Color container,
+      Color onContainer, IconData directionIcon, String transactionType) {
+    final tt = Theme.of(context).textTheme;
+    final message = 'Adicionar ${title == 'Entradas' ? 'entrada' : 'saída'}';
 
     return Expanded(
-      child: GestureDetector(
-        onTap: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (context) =>
-                  TransactionScreen(initialType: transactionType),
-            ),
-          ).then((result) {
-            // Recarregar dados quando retornar da tela de transação
-            if (result == true) {
-              _loadData();
-            }
-          });
-        },
-        child: Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: color.withOpacity(isDarkMode ? 0.15 : 0.1),
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      title,
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: isDarkMode ? Colors.white70 : Colors.grey[600],
-                      ),
+      child: Tooltip(
+        message: message,
+        child: Semantics(
+          button: true,
+          label: '$title: $value. $message',
+          excludeSemantics: true,
+          child: Material(
+            color: container,
+            borderRadius: AppRadius.smAll,
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) =>
+                        TransactionScreen(initialType: transactionType),
+                  ),
+                ).then((result) {
+                  // Recarregar dados quando retornar da tela de transação
+                  if (result == true) {
+                    _loadData();
+                  }
+                });
+              },
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(directionIcon, size: 16, color: onContainer),
+                        const SizedBox(width: AppSpacing.xs),
+                        Expanded(
+                          child: Text(
+                            title,
+                            style:
+                                tt.bodyMedium?.copyWith(color: onContainer),
+                          ),
+                        ),
+                        Icon(
+                          Icons.add_circle_outline,
+                          size: 16,
+                          color: onContainer,
+                        ),
+                      ],
                     ),
-                  ),
-                  Icon(
-                    Icons.add_circle_outline,
-                    size: 16,
-                    color: isDarkMode
-                        ? color.withOpacity(0.7)
-                        : color.withOpacity(0.6),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 4),
-              Text(
-                value,
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: isDarkMode ? color.withOpacity(0.9) : color,
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      value,
+                      style: AppTypography.money(tt.titleMedium)
+                          .copyWith(color: onContainer),
+                    ),
+                  ],
                 ),
               ),
-            ],
+            ),
           ),
         ),
       ),
@@ -632,178 +564,135 @@ class _DashboardScreenState extends State<DashboardScreen>
   Widget _buildGoalCard(FinancialGoal goal) {
     final progress = goal.progressPercentage * 100;
     final daysLeft = goal.daysLeft;
-    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
-    final mutedTextColor = isDarkMode ? Colors.white70 : Colors.grey[600];
+    final cs = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
+    final app = AppColors.of(context);
+    final mutedTextColor = cs.onSurfaceVariant;
 
-    return Container(
-      margin: const EdgeInsets.only(top: 12),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(isDarkMode ? 0.3 : 0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.savings, color: Colors.blue),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  goal.name,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
+    return Card(
+      margin: const EdgeInsets.only(top: AppSpacing.md),
+      child: Padding(
+        padding: AppSpacing.card,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.savings, color: cs.primary),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(goal.name, style: tt.titleMedium),
+                ),
+                Text(
+                  '${brl.format(goal.currentAmount)} / ${brl.format(goal.targetAmount)}',
+                  style: AppTypography.money(tt.bodyMedium)
+                      .copyWith(color: mutedTextColor),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Semantics(
+              label: 'Progresso da meta ${goal.name}',
+              value: '${progress.toStringAsFixed(0)}%',
+              child: LinearProgressIndicator(
+                value: progress / 100,
+                color: app.progressColor(progress / 100, higherIsBetter: true),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  '${progress.toStringAsFixed(0)}%',
+                  style: tt.titleSmall,
+                ),
+                Text(
+                  goal.daysLeftText,
+                  style: tt.bodyMedium?.copyWith(
+                    color: (daysLeft == null || daysLeft > 0)
+                        ? mutedTextColor
+                        : app.expense,
                   ),
                 ),
-              ),
-              Text(
-                '${_moneyFormat.format(goal.currentAmount)} / ${_moneyFormat.format(goal.targetAmount)}',
-                style: TextStyle(
-                  fontSize: 14,
-                  color: mutedTextColor,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          LinearProgressIndicator(
-            value: progress / 100,
-            backgroundColor: isDarkMode ? Colors.grey[800] : Colors.grey[200],
-            valueColor: AlwaysStoppedAnimation<Color>(
-              progress > 75 ? Colors.green : Colors.blue,
+              ],
             ),
-            minHeight: 8,
-            borderRadius: BorderRadius.circular(4),
-          ),
-          const SizedBox(height: 8),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                '${progress.toStringAsFixed(0)}%',
-                style: const TextStyle(fontWeight: FontWeight.bold),
-              ),
-              Text(
-                goal.daysLeftText,
-                style: TextStyle(
-                  fontSize: 14,
-                  color: (daysLeft == null || daysLeft > 0)
-                      ? mutedTextColor
-                      : Colors.red,
-                ),
-              ),
-            ],
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 
   Widget _buildEmptyGoalsCard() {
-    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
+    final cs = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
 
-    return Container(
-      margin: const EdgeInsets.only(top: 12),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(isDarkMode ? 0.3 : 0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        children: [
-          Icon(
-            Icons.savings_outlined,
-            size: 48,
-            color: isDarkMode ? Colors.grey[700] : Colors.grey[400],
-          ),
-          const SizedBox(height: 16),
-          const Text(
-            'Nenhuma meta ainda',
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.bold,
+    return Card(
+      margin: const EdgeInsets.only(top: AppSpacing.md),
+      child: Padding(
+        padding: AppSpacing.card,
+        child: Column(
+          children: [
+            Icon(
+              Icons.savings_outlined,
+              size: 48,
+              color: cs.outline,
             ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Defina suas metas e acompanhe seu progresso',
-            textAlign: TextAlign.center,
-            style:
-                TextStyle(color: isDarkMode ? Colors.grey[400] : Colors.grey),
-          ),
-          const SizedBox(height: 16),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                    builder: (context) => const FinancialGoalsScreen()),
-              );
-            },
-            style: ElevatedButton.styleFrom(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
-              ),
+            const SizedBox(height: AppSpacing.lg),
+            Text('Nenhuma meta ainda', style: tt.titleMedium),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              'Defina suas metas e acompanhe seu progresso',
+              textAlign: TextAlign.center,
+              style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
             ),
-            child: const Text('Criar uma meta'),
-          ),
-        ],
+            const SizedBox(height: AppSpacing.lg),
+            ElevatedButton(
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (context) => const FinancialGoalsScreen()),
+                );
+              },
+              child: const Text('Criar uma meta'),
+            ),
+          ],
+        ),
       ),
     );
   }
 
   Widget _buildMonthItem(
       String month, double value, int transactions, double? change) {
-    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
-    final textColor = isDarkMode ? Colors.white70 : Colors.grey[600];
+    final cs = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
+    final app = AppColors.of(context);
+    final textColor = cs.onSurfaceVariant;
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
       decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
+        color: app.cardSurface,
         border: Border(
           left: BorderSide(
-            color: Colors.blue,
+            color: cs.primary,
             width: 3,
           ),
         ),
       ),
       child: Row(
         children: [
-          const SizedBox(width: 12),
+          const SizedBox(width: AppSpacing.md),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  month,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
+                Text(month, style: tt.titleSmall),
                 Text(
                   pluralTransacoes(transactions),
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: textColor,
-                  ),
+                  style: tt.bodySmall?.copyWith(color: textColor),
                 ),
               ],
             ),
@@ -812,18 +701,13 @@ class _DashboardScreenState extends State<DashboardScreen>
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text(
-                _moneyFormat.format(value),
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                ),
+                brl.format(value),
+                style: AppTypography.money(tt.titleSmall),
               ),
               Text(
                 formatPercentChange(change),
-                style: TextStyle(
-                  fontSize: 12,
-                  color: change == null
-                      ? textColor
-                      : (change >= 0 ? Colors.green : Colors.red),
+                style: tt.bodySmall?.copyWith(
+                  color: change == null ? textColor : app.signed(change),
                 ),
               ),
             ],
@@ -834,61 +718,41 @@ class _DashboardScreenState extends State<DashboardScreen>
   }
 
   Widget _buildEmptyTransactionsCard() {
-    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
+    final cs = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
 
-    return Container(
-      margin: const EdgeInsets.only(top: 12),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(isDarkMode ? 0.3 : 0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        children: [
-          Icon(
-            Icons.receipt_long_outlined,
-            size: 48,
-            color: isDarkMode ? Colors.grey[700] : Colors.grey[400],
-          ),
-          const SizedBox(height: 16),
-          const Text(
-            'Nenhum lançamento ainda',
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.bold,
+    return Card(
+      margin: const EdgeInsets.only(top: AppSpacing.md),
+      child: Padding(
+        padding: AppSpacing.card,
+        child: Column(
+          children: [
+            Icon(
+              Icons.receipt_long_outlined,
+              size: 48,
+              color: cs.outline,
             ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Registre seu último gasto e veja seu saldo de verdade.',
-            textAlign: TextAlign.center,
-            style:
-                TextStyle(color: isDarkMode ? Colors.grey[400] : Colors.grey),
-          ),
-          const SizedBox(height: 16),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                    builder: (context) => const TransactionScreen()),
-              );
-            },
-            style: ElevatedButton.styleFrom(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
-              ),
+            const SizedBox(height: AppSpacing.lg),
+            Text('Nenhum lançamento ainda', style: tt.titleMedium),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              'Registre seu último gasto e veja seu saldo de verdade.',
+              textAlign: TextAlign.center,
+              style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
             ),
-            child: const Text('Registrar gasto'),
-          ),
-        ],
+            const SizedBox(height: AppSpacing.lg),
+            ElevatedButton(
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (context) => const TransactionScreen()),
+                );
+              },
+              child: const Text('Registrar gasto'),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -910,24 +774,13 @@ class _DashboardScreenState extends State<DashboardScreen>
     final minY = bounds.minY;
     final maxY = bounds.maxY;
 
-    // Detectar se estamos no modo escuro
-    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
+    final cs = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
+    final app = AppColors.of(context);
 
-    // Cor do texto adaptável ao tema - mais contrastante no modo escuro
-    final textColor = isDarkMode ? Colors.white : Colors.grey[800];
-
-    // Cor da grade adaptável ao tema - mais visível no modo escuro
-    final gridColor =
-        isDarkMode ? Colors.white30 : Colors.grey.withOpacity(0.2);
-
-    // Cor dos pontos/linhas adaptável ao tema - mais vibrante no modo escuro
-    final lineColor =
-        isDarkMode ? Colors.lightBlue[300]! : Theme.of(context).primaryColor;
-    final dotColor =
-        isDarkMode ? Colors.lightBlue[300]! : Theme.of(context).primaryColor;
-    final areaColor = isDarkMode
-        ? Colors.lightBlue[300]!.withOpacity(0.25)
-        : lineColor.withOpacity(0.15);
+    final axisStyle = tt.labelSmall?.copyWith(color: cs.onSurfaceVariant);
+    final lineColor = cs.primary;
+    final areaColor = cs.primary.withValues(alpha: 0.15);
 
     return LineChart(
       LineChartData(
@@ -937,7 +790,7 @@ class _DashboardScreenState extends State<DashboardScreen>
           horizontalInterval: bounds.interval,
           getDrawingHorizontalLine: (value) {
             return FlLine(
-              color: gridColor,
+              color: app.chartGrid,
               strokeWidth: 1,
             );
           },
@@ -951,13 +804,8 @@ class _DashboardScreenState extends State<DashboardScreen>
               getTitlesWidget: (double value, TitleMeta meta) {
                 if (value == 0) return const SizedBox();
                 return Text(
-                  _moneyFormat.format(value).split(',')[0],
-                  style: TextStyle(
-                    color: textColor,
-                    fontSize: 10,
-                    fontWeight:
-                        isDarkMode ? FontWeight.bold : FontWeight.normal,
-                  ),
+                  brl.format(value).split(',')[0],
+                  style: axisStyle,
                 );
               },
             ),
@@ -980,12 +828,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                     sortedData[value.toInt()]['label'].toString().split(' ')[0];
                 return Text(
                   month.substring(0, 3), // Primeiros 3 caracteres
-                  style: TextStyle(
-                    color: textColor,
-                    fontSize: 10,
-                    fontWeight:
-                        isDarkMode ? FontWeight.bold : FontWeight.normal,
-                  ),
+                  style: axisStyle,
                 );
               },
             ),
@@ -1003,16 +846,16 @@ class _DashboardScreenState extends State<DashboardScreen>
             }),
             isCurved: true,
             color: lineColor,
-            barWidth: isDarkMode ? 4 : 3, // Linha mais grossa no modo escuro
+            barWidth: 3,
             isStrokeCapRound: true,
             dotData: FlDotData(
               show: true,
               getDotPainter: (spot, percent, barData, index) {
                 return FlDotCirclePainter(
-                  radius: isDarkMode ? 5 : 4, // Pontos maiores no modo escuro
-                  color: dotColor,
+                  radius: 4,
+                  color: lineColor,
                   strokeWidth: 2,
-                  strokeColor: isDarkMode ? Colors.black : Colors.white,
+                  strokeColor: app.cardSurface,
                 );
               },
             ),
@@ -1024,19 +867,15 @@ class _DashboardScreenState extends State<DashboardScreen>
         ],
         lineTouchData: LineTouchData(
           touchTooltipData: LineTouchTooltipData(
-            getTooltipColor: (touchedSpot) =>
-                isDarkMode ? Colors.grey[800]! : Colors.white,
-            tooltipBorderRadius: BorderRadius.circular(8),
+            getTooltipColor: (touchedSpot) => cs.inverseSurface,
+            tooltipBorderRadius: BorderRadius.circular(AppRadius.sm),
             getTooltipItems: (List<LineBarSpot> touchedBarSpots) {
               return touchedBarSpots.map((barSpot) {
-                final index = barSpot.x.toInt();
                 final value = barSpot.y;
                 return LineTooltipItem(
-                  _moneyFormat.format(value),
-                  TextStyle(
-                    color: isDarkMode ? Colors.white : Colors.black,
-                    fontWeight: FontWeight.bold,
-                  ),
+                  brl.format(value),
+                  AppTypography.money(tt.labelLarge)
+                      .copyWith(color: cs.onInverseSurface),
                 );
               }).toList();
             },
@@ -1046,9 +885,6 @@ class _DashboardScreenState extends State<DashboardScreen>
         maxX: sortedData.length - 1.0,
         minY: minY,
         maxY: maxY,
-        backgroundColor: isDarkMode
-            ? Colors.grey[900]
-            : null, // Fundo levemente mais claro para o modo escuro
       ),
     );
   }

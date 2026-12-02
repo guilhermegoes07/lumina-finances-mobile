@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../models/transaction.dart';
 import '../screens/transaction_screen.dart';
+import '../theme/app_theme.dart';
 import '../utils/money.dart';
 
 /// Título exibido: título, senão descrição, senão categoria (transações
@@ -24,8 +25,11 @@ class TransactionTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = transaction;
     final scheme = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
+    final app = AppColors.of(context);
     final isExpense = t.type == 'expense';
-    final color = isExpense ? Colors.red : Colors.green;
+    final color = isExpense ? app.expense : app.income;
+    final bg = isExpense ? app.expenseContainer : app.incomeContainer;
     final date = DateFormat.yMMMd('pt_BR').format(t.date);
     final sinal = isExpense ? '-' : '+';
 
@@ -39,11 +43,11 @@ class TransactionTile extends StatelessWidget {
           width: 40,
           height: 40,
           decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(8),
+            color: bg,
+            borderRadius: AppRadius.smAll,
           ),
           child: Icon(
-            isExpense ? Icons.arrow_upward : Icons.arrow_downward,
+            isExpense ? Icons.north_east : Icons.south_west,
             color: color,
             semanticLabel: isExpense ? 'Saída' : 'Entrada',
           ),
@@ -52,17 +56,17 @@ class TransactionTile extends StatelessWidget {
           displayTitle(t),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontWeight: FontWeight.bold),
+          style: tt.titleSmall,
         ),
         subtitle: Text(
           '${t.category} • $date',
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+          style: tt.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
         ),
         trailing: Text(
           '$sinal${brl.format(t.amount)}',
-          style: TextStyle(fontWeight: FontWeight.bold, color: color),
+          style: AppTypography.money(tt.titleSmall).copyWith(color: color),
         ),
       ),
     );
@@ -72,13 +76,16 @@ class TransactionTile extends StatelessWidget {
 /// Folha de detalhes com Editar e Excluir (com confirmação e desfazer).
 Future<void> showTransactionDetails(BuildContext context, Transaction t) {
   final isExpense = t.type == 'expense';
-  final color = isExpense ? Colors.red : Colors.green;
   final date = DateFormat.yMMMMd('pt_BR').format(t.date);
 
   return showModalBottomSheet(
     context: context,
     showDragHandle: true,
     builder: (sheetContext) {
+      final tt = Theme.of(sheetContext).textTheme;
+      final color = isExpense
+          ? AppColors.of(sheetContext).expense
+          : AppColors.of(sheetContext).income;
       return SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
@@ -88,30 +95,28 @@ Future<void> showTransactionDetails(BuildContext context, Transaction t) {
             children: [
               Row(
                 children: [
-                  Icon(isExpense ? Icons.arrow_upward : Icons.arrow_downward,
+                  Icon(isExpense ? Icons.north_east : Icons.south_west,
                       color: color, size: 32),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
                       displayTitle(t),
-                      style: const TextStyle(
-                          fontSize: 20, fontWeight: FontWeight.bold),
+                      style: tt.titleLarge,
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: 8),
               Text('${t.category} • $date',
-                  style: TextStyle(
-                      fontSize: 14,
+                  style: tt.bodyMedium?.copyWith(
                       color: Theme.of(sheetContext)
                           .colorScheme
                           .onSurfaceVariant)),
               const SizedBox(height: 8),
               Text(
                 'Valor: ${isExpense ? '-' : '+'}${brl.format(t.amount)}',
-                style: TextStyle(
-                    fontSize: 16, color: color, fontWeight: FontWeight.bold),
+                style:
+                    AppTypography.money(tt.titleMedium).copyWith(color: color),
               ),
               if (t.isRecurring) ...[
                 const SizedBox(height: 8),
@@ -119,8 +124,7 @@ Future<void> showTransactionDetails(BuildContext context, Transaction t) {
               ],
               if (t.description.isNotEmpty) ...[
                 const SizedBox(height: 12),
-                const Text('Descrição:',
-                    style: TextStyle(fontWeight: FontWeight.bold)),
+                Text('Descrição:', style: tt.titleSmall),
                 Text(t.description),
               ],
               const SizedBox(height: 24),
@@ -182,7 +186,8 @@ Future<void> confirmAndDeleteTransaction(
         ),
         FilledButton(
           style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(dialogContext).colorScheme.error),
+              backgroundColor: Theme.of(dialogContext).colorScheme.error,
+              foregroundColor: Theme.of(dialogContext).colorScheme.onError),
           onPressed: () => Navigator.pop(dialogContext, true),
           child: const Text('Excluir'),
         ),

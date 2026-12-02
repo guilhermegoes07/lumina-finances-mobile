@@ -76,7 +76,6 @@ class _TransactionListScreenState extends State<TransactionListScreen> {
                           icon: const Icon(Icons.close),
                           onPressed: () => setState(_search.clear),
                         ),
-                  border: const OutlineInputBorder(),
                 ),
               ),
             ),
