@@ -215,10 +215,13 @@ class FinancialGoalModel extends ChangeNotifier {
   static const _storeName = 'goals';
   UserDataRepository get _repo => UserDataRepository.instance;
 
-  Future<List<String>> _readRaw(String key) async {
+  /// Na leitura para exibir, ilegível vira lista vazia. Para gravar
+  /// ([forWrite]), a falha sobe: gravar por cima apagaria os dados.
+  Future<List<String>> _readRaw(String key, {bool forWrite = false}) async {
     try {
       return await _repo.readList(key) ?? [];
     } on SecureStoreException {
+      if (forWrite) rethrow;
       return [];
     }
   }
@@ -240,7 +243,7 @@ class FinancialGoalModel extends ChangeNotifier {
   Future<void> addGoal(FinancialGoal goal) async {
     final key = await _repo.userKey(_storeName);
     if (key == null) return;
-    final jsonList = await _readRaw(key);
+    final jsonList = await _readRaw(key, forWrite: true);
     jsonList.add(jsonEncode(goal.toJson()));
     await _repo.writeList(key, jsonList);
     await loadGoals();
@@ -249,7 +252,7 @@ class FinancialGoalModel extends ChangeNotifier {
   Future<void> updateGoal(FinancialGoal goal) async {
     final key = await _repo.userKey(_storeName);
     if (key == null) return;
-    final jsonList = await _readRaw(key);
+    final jsonList = await _readRaw(key, forWrite: true);
     final index = jsonList
         .indexWhere((j) => FinancialGoal.fromJson(jsonDecode(j)).id == goal.id);
     if (index != -1) {
@@ -262,7 +265,7 @@ class FinancialGoalModel extends ChangeNotifier {
   Future<void> deleteGoal(String id) async {
     final key = await _repo.userKey(_storeName);
     if (key == null) return;
-    final jsonList = await _readRaw(key);
+    final jsonList = await _readRaw(key, forWrite: true);
     final index =
         jsonList.indexWhere((j) => FinancialGoal.fromJson(jsonDecode(j)).id == id);
     if (index != -1) {

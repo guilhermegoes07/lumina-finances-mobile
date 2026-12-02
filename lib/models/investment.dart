@@ -278,10 +278,13 @@ class InvestmentModel extends ChangeNotifier {
   static const _storeName = 'investments';
   UserDataRepository get _repo => UserDataRepository.instance;
 
-  Future<List<String>> _readRaw(String key) async {
+  /// Na leitura para exibir, ilegível vira lista vazia. Para gravar
+  /// ([forWrite]), a falha sobe: gravar por cima apagaria os dados.
+  Future<List<String>> _readRaw(String key, {bool forWrite = false}) async {
     try {
       return await _repo.readList(key) ?? [];
     } on SecureStoreException {
+      if (forWrite) rethrow;
       return [];
     }
   }
@@ -303,7 +306,7 @@ class InvestmentModel extends ChangeNotifier {
   Future<void> addUserInvestment(Investment investment, double amount) async {
     final key = await _repo.userKey(_storeName);
     if (key == null) return;
-    final jsonList = await _readRaw(key);
+    final jsonList = await _readRaw(key, forWrite: true);
 
     // Gerar id incremental
     int newId = 1;
