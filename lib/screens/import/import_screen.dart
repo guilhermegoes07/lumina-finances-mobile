@@ -8,6 +8,7 @@ import '../../import/csv_parser.dart';
 import '../../import/import_service.dart';
 import '../../import/statement_model.dart';
 import '../../import/statement_parse_exception.dart';
+import '../../import/text_extraction.dart';
 import '../../models/bank_account_model.dart';
 import '../../security/app_lock_controller.dart';
 import '../../theme/app_theme.dart';
@@ -88,7 +89,7 @@ class _ImportScreenState extends State<ImportScreen> {
           autofocus: true,
           decoration: const InputDecoration(
               labelText: 'Senha do arquivo',
-              helperText: 'No Itaú costuma ser parte do CPF.'),
+),
           onSubmitted: (v) => Navigator.pop(ctx, v),
         ),
         actions: [
@@ -115,11 +116,16 @@ class _ImportScreenState extends State<ImportScreen> {
       } else {
         _erro(e.message);
       }
-    } on PdfPasswordRequired {
-      if (mounted) setState(() => _lendo = false);
-      final senha = await _pedirSenha();
-      if (senha != null && senha.isNotEmpty) {
-        return _ler(path, nome, password: senha);
+    } on TextExtractionException catch (e) {
+      if (e.needsPassword) {
+        if (mounted) setState(() => _lendo = false);
+        if (e.kind == TextExtractionError.wrongPassword) _erro(e.message);
+        final senha = await _pedirSenha();
+        if (senha != null && senha.isNotEmpty) {
+          return _ler(path, nome, password: senha);
+        }
+      } else {
+        _erro(e.message);
       }
     } catch (e) {
       _erro(userMessageFor(e));
@@ -199,7 +205,11 @@ class _ImportScreenState extends State<ImportScreen> {
             if (_lendo)
               const Padding(
                 padding: EdgeInsets.all(AppSpacing.xl),
-                child: Center(child: CircularProgressIndicator()),
+                child: Column(children: [
+                  CircularProgressIndicator(),
+                  SizedBox(height: AppSpacing.md),
+                  Text('Lendo o extrato no aparelho…'),
+                ]),
               )
             else ...[
               _Opcao(
@@ -262,11 +272,6 @@ class _Opcao extends StatelessWidget {
       ),
     );
   }
-}
-
-/// PDF que pede senha (lançado pela extração de texto).
-class PdfPasswordRequired implements Exception {
-  const PdfPasswordRequired();
 }
 
 /// Mensagem amigável para erros de leitura (sem detalhe técnico).

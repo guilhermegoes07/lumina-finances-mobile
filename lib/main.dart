@@ -18,6 +18,7 @@ import 'security/security_bootstrap.dart';
 import 'security/security_service.dart';
 import 'services/export_import_service.dart';
 import 'services/session_service.dart';
+import 'import/app_import_wiring.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -39,6 +40,9 @@ void main() async {
   // Bloqueio: decide antes do primeiro frame se o app abre bloqueado.
   final lock = AppLockController(auth: SecurityService.instance);
   await lock.bootstrap();
+
+  // Importação de extrato: PDF/OCR no aparelho.
+  wireAppImport();
 
   // Inicializar banco de dados
   await DatabaseService.initDatabase();
