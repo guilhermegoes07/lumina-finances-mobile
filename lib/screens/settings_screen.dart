@@ -372,7 +372,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           // Objetivos Financeiros
           ListTile(
             leading: const Icon(Icons.flag),
-            title: const Text('Objetivos Financeiros'),
+            title: const Text('Metas'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () {
               Navigator.push(
@@ -564,7 +564,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                       'Como criar uma meta financeira?',
                                       style: TextStyle(fontWeight: FontWeight.w700),
                                     ),
-                                    Text('Acesse a seção "Objetivos Financeiros" e toque no botão "+" para adicionar uma nova meta.'),
+                                    Text('Acesse a seção "Metas" e toque no botão "+" para adicionar uma nova meta.'),
                                     SizedBox(height: 12),
                                     Text(
                                       'Posso exportar meus dados?',

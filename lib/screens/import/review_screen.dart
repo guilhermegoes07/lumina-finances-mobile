@@ -210,9 +210,6 @@ class _ImportReviewScreenState extends State<ImportReviewScreen> {
         l.selecionada = true;
       });
     }
-    desc.dispose();
-    valor.dispose();
-    data.dispose();
   }
 
   Future<void> _importar() async {

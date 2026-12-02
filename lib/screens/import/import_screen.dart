@@ -101,7 +101,6 @@ class _ImportScreenState extends State<ImportScreen> {
         ],
       ),
     );
-    c.dispose();
     return senha;
   }
 

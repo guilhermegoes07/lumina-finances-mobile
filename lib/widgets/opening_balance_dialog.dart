@@ -37,7 +37,9 @@ Future<void> showOpeningBalanceDialog(BuildContext context) async {
         final tt = Theme.of(ctx).textTheme;
         return AlertDialog(
           title: const Text('Saldo inicial'),
-          content: Form(
+          content: SizedBox(
+           width: 420,
+           child: Form(
             key: formKey,
             child: SingleChildScrollView(
               child: Column(
@@ -88,6 +90,7 @@ Future<void> showOpeningBalanceDialog(BuildContext context) async {
               ),
             ),
           ),
+          ),
           actions: [
             if (atual != null)
               TextButton(
@@ -118,5 +121,4 @@ Future<void> showOpeningBalanceDialog(BuildContext context) async {
     await model.setOpeningBalance(
         OpeningBalance(amount: negativo ? -v : v, date: data));
   }
-  valor.dispose();
 }
