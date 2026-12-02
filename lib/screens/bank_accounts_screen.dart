@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import '../models/bank_account.dart';
 import '../security/user_data_repository.dart';
 import 'dart:convert';
 import '../widgets/responsive.dart';
 import '../utils/money.dart';
 import '../widgets/keyboard_aware_sheet.dart';
+import '../theme/app_theme.dart';
 
 class BankAccountsScreen extends StatefulWidget {
   const BankAccountsScreen({Key? key}) : super(key: key);
@@ -172,10 +172,7 @@ class _BankAccountsScreenState extends State<BankAccountsScreen> {
               children: [
                 Text(
                   isEditing ? 'Editar Conta' : 'Nova Conta',
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                  ),
+                  style: Theme.of(context).textTheme.titleLarge,
                 ),
                 const SizedBox(height: 16),
                 
@@ -183,7 +180,6 @@ class _BankAccountsScreenState extends State<BankAccountsScreen> {
                   controller: _nameController,
                   decoration: const InputDecoration(
                     labelText: 'Nome da conta',
-                    border: OutlineInputBorder(),
                     prefixIcon: Icon(Icons.account_balance_wallet),
                   ),
                   validator: (value) {
@@ -199,7 +195,6 @@ class _BankAccountsScreenState extends State<BankAccountsScreen> {
                   controller: _bankNameController,
                   decoration: const InputDecoration(
                     labelText: 'Nome do banco/instituição',
-                    border: OutlineInputBorder(),
                     prefixIcon: Icon(Icons.account_balance),
                   ),
                   validator: (value) {
@@ -216,7 +211,6 @@ class _BankAccountsScreenState extends State<BankAccountsScreen> {
                   value: _selectedAccountType,
                   decoration: const InputDecoration(
                     labelText: 'Tipo de conta',
-                    border: OutlineInputBorder(),
                     prefixIcon: Icon(Icons.category),
                   ),
                   items: _accountTypes.map((type) {
@@ -239,7 +233,6 @@ class _BankAccountsScreenState extends State<BankAccountsScreen> {
                   controller: _balanceController,
                   decoration: const InputDecoration(
                     labelText: 'Saldo inicial (R\$)',
-                    border: OutlineInputBorder(),
                     prefixIcon: Icon(Icons.attach_money),
                   ),
                   keyboardType: TextInputType.number,
@@ -305,9 +298,6 @@ class _BankAccountsScreenState extends State<BankAccountsScreen> {
                             Navigator.pop(context);
                           }
                         },
-                        style: ElevatedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                        ),
                         child: Text(isEditing ? 'Salvar' : 'Adicionar'),
                       ),
                     ),
@@ -319,9 +309,8 @@ class _BankAccountsScreenState extends State<BankAccountsScreen> {
                           _showDeleteConfirmation(account);
                         },
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.red,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          backgroundColor: Theme.of(context).colorScheme.error,
+                          foregroundColor: Theme.of(context).colorScheme.onError,
                         ),
                         icon: const Icon(Icons.delete),
                         label: const Text('Excluir'),
@@ -358,7 +347,7 @@ class _BankAccountsScreenState extends State<BankAccountsScreen> {
               _saveAccounts();
             },
             style: TextButton.styleFrom(
-              foregroundColor: Colors.red,
+              foregroundColor: Theme.of(context).colorScheme.error,
             ),
             child: const Text('Excluir'),
           ),
@@ -383,18 +372,17 @@ class _BankAccountsScreenState extends State<BankAccountsScreen> {
             Text('Conta: ${account.name}'),
             const SizedBox(height: 8),
             Text(
-              'Saldo atual: R\$ ${account.balance.toStringAsFixed(2)}',
-              style: TextStyle(
+              'Saldo atual: ${brl.format(account.balance)}',
+              style: AppTypography.money(TextStyle(
                 fontWeight: FontWeight.bold,
-                color: Theme.of(context).primaryColor,
-              ),
+                color: Theme.of(context).colorScheme.primary,
+              )),
             ),
             const SizedBox(height: 16),
             TextField(
               controller: amountController,
               decoration: InputDecoration(
                 labelText: isDeposit ? 'Valor a depositar (R\$)' : 'Valor a sacar (R\$)',
-                border: const OutlineInputBorder(),
               ),
               keyboardType: TextInputType.number,
             ),
@@ -418,10 +406,8 @@ class _BankAccountsScreenState extends State<BankAccountsScreen> {
                 // saía só do setState e o aviso de sucesso aparecia mesmo assim.
                 if (!isDeposit && amount > currentAccount.balance) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Saldo insuficiente para esta operação'),
-                      backgroundColor: Colors.red,
-                    ),
+                    appSnackBar(context, 'Saldo insuficiente para esta operação',
+                        kind: AppFeedback.error),
                   );
                   return;
                 }
@@ -436,9 +422,10 @@ class _BankAccountsScreenState extends State<BankAccountsScreen> {
                 _saveAccounts();
 
                 ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text('${isDeposit ? "Depósito" : "Saque"} de ${brl.format(amount)} realizado!'),
-                    backgroundColor: Colors.green,
+                  appSnackBar(
+                    context,
+                    '${isDeposit ? "Depósito" : "Saque"} de ${brl.format(amount)} realizado!',
+                    kind: AppFeedback.success,
                   ),
                 );
               }
@@ -459,9 +446,10 @@ class _BankAccountsScreenState extends State<BankAccountsScreen> {
     
     if (otherAccounts.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Você precisa ter pelo menos duas contas para fazer uma transferência'),
-          backgroundColor: Colors.orange,
+        appSnackBar(
+          context,
+          'Você precisa ter pelo menos duas contas para fazer uma transferência',
+          kind: AppFeedback.warning,
         ),
       );
       return;
@@ -479,7 +467,7 @@ class _BankAccountsScreenState extends State<BankAccountsScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('De: ${sourceAccount.name} (R\$ ${sourceAccount.balance.toStringAsFixed(2)})'),
+              Text('De: ${sourceAccount.name} (${brl.format(sourceAccount.balance)})'),
               const SizedBox(height: 16),
               
               // Dropdown para selecionar a conta de destino
@@ -487,7 +475,6 @@ class _BankAccountsScreenState extends State<BankAccountsScreen> {
                 value: destinationAccount,
                 decoration: const InputDecoration(
                   labelText: 'Para',
-                  border: OutlineInputBorder(),
                 ),
                 items: otherAccounts.map((account) {
                   return DropdownMenuItem<BankAccount>(
@@ -509,7 +496,6 @@ class _BankAccountsScreenState extends State<BankAccountsScreen> {
                 controller: amountController,
                 decoration: const InputDecoration(
                   labelText: 'Valor a transferir (R\$)',
-                  border: OutlineInputBorder(),
                 ),
                 keyboardType: TextInputType.number,
               ),
@@ -529,10 +515,8 @@ class _BankAccountsScreenState extends State<BankAccountsScreen> {
                   // Verificar se há saldo suficiente
                   if (amount > sourceAccount.balance) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Saldo insuficiente para esta transferência'),
-                        backgroundColor: Colors.red,
-                      ),
+                      appSnackBar(context, 'Saldo insuficiente para esta transferência',
+                          kind: AppFeedback.error),
                     );
                     return;
                   }
@@ -550,9 +534,10 @@ class _BankAccountsScreenState extends State<BankAccountsScreen> {
                   });
                   
                   ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('Transferência de R\$ ${amount.toStringAsFixed(2)} realizada!'),
-                      backgroundColor: Colors.green,
+                    appSnackBar(
+                      context,
+                      'Transferência de ${brl.format(amount)} realizada!',
+                      kind: AppFeedback.success,
                     ),
                   );
                 }
@@ -589,7 +574,8 @@ class _BankAccountsScreenState extends State<BankAccountsScreen> {
   
   @override
   Widget build(BuildContext context) {
-    final currencyFormat = NumberFormat.currency(locale: 'pt_BR', symbol: 'R\$');
+    final cs = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
     
     return Scaffold(
       appBar: AppBar(
@@ -605,35 +591,27 @@ class _BankAccountsScreenState extends State<BankAccountsScreen> {
                 Padding(
                   padding: const EdgeInsets.all(16.0),
                   child: Card(
-                    elevation: 4,
-                    color: Theme.of(context).primaryColor,
+                    color: cs.primaryContainer,
                     child: Padding(
                       padding: const EdgeInsets.all(16.0),
                       child: Column(
                         children: [
-                          const Text(
+                          Text(
                             'Saldo Total',
-                            style: TextStyle(
-                              fontSize: 16,
-                              color: Colors.white,
-                            ),
+                            style: tt.titleMedium
+                                ?.copyWith(color: cs.onPrimaryContainer),
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            currencyFormat.format(_totalBalance),
-                            style: const TextStyle(
-                              fontSize: 28,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.white,
-                            ),
+                            brl.format(_totalBalance),
+                            style: tt.headlineMedium
+                                ?.copyWith(color: cs.onPrimaryContainer),
                           ),
                           const SizedBox(height: 8),
                           Text(
                             '${_accounts.length} ${_accounts.length == 1 ? 'conta' : 'contas'}',
-                            style: const TextStyle(
-                              fontSize: 14,
-                              color: Colors.white70,
-                            ),
+                            style: tt.bodyMedium
+                                ?.copyWith(color: cs.onPrimaryContainer),
                           ),
                         ],
                       ),
@@ -651,35 +629,24 @@ class _BankAccountsScreenState extends State<BankAccountsScreen> {
                               Icon(
                                 Icons.account_balance_wallet_outlined,
                                 size: 80,
-                                color: Colors.grey[400],
+                                color: cs.outline,
                               ),
                               const SizedBox(height: 16),
-                              const Text(
+                              Text(
                                 'Nenhuma conta cadastrada',
-                                style: TextStyle(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.bold,
-                                ),
+                                style: tt.titleMedium,
                               ),
                               const SizedBox(height: 8),
-                              const Text(
+                              Text(
                                 'Adicione suas contas para gerenciar',
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  color: Colors.grey,
-                                ),
+                                style: tt.bodyMedium
+                                    ?.copyWith(color: cs.onSurfaceVariant),
                               ),
                               const SizedBox(height: 24),
                               ElevatedButton.icon(
                                 onPressed: () => _showAccountForm(),
                                 icon: const Icon(Icons.add),
                                 label: const Text('Adicionar Conta'),
-                                style: ElevatedButton.styleFrom(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 24,
-                                    vertical: 12,
-                                  ),
-                                ),
                               ),
                             ],
                           ),
@@ -694,6 +661,7 @@ class _BankAccountsScreenState extends State<BankAccountsScreen> {
             )),
       floatingActionButton: _accounts.isNotEmpty
           ? FloatingActionButton(
+              tooltip: 'Nova conta',
               onPressed: () => _showAccountForm(),
               child: const Icon(Icons.add),
             )
@@ -702,7 +670,9 @@ class _BankAccountsScreenState extends State<BankAccountsScreen> {
   }
   
   Widget _buildAccountCard(BankAccount account) {
-    final currencyFormat = NumberFormat.currency(locale: 'pt_BR', symbol: 'R\$');
+    final cs = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
+    final app = AppColors.of(context);
     
     return Card(
       margin: const EdgeInsets.only(bottom: 16),
@@ -718,7 +688,7 @@ class _BankAccountsScreenState extends State<BankAccountsScreen> {
                   Icon(
                     _getIconData(account.iconName),
                     size: 32,
-                    color: Theme.of(context).primaryColor,
+                    color: cs.primary,
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -727,30 +697,21 @@ class _BankAccountsScreenState extends State<BankAccountsScreen> {
                       children: [
                         Text(
                           account.name,
-                          style: const TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                          ),
+                          style: tt.titleMedium,
                         ),
                         Text(
                           '${account.bankName} - ${account.accountType}',
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: Colors.grey[600],
-                          ),
+                          style: tt.bodyMedium
+                              ?.copyWith(color: cs.onSurfaceVariant),
                         ),
                       ],
                     ),
                   ),
                   Text(
-                    currencyFormat.format(account.balance),
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: account.balance >= 0
-                          ? Theme.of(context).primaryColor
-                          : Colors.red,
-                    ),
+                    brl.format(account.balance),
+                    style: AppTypography.money(tt.titleMedium?.copyWith(
+                      color: account.balance >= 0 ? cs.onSurface : app.expense,
+                    )),
                   ),
                 ],
               ),
@@ -759,12 +720,12 @@ class _BankAccountsScreenState extends State<BankAccountsScreen> {
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 children: [
                   _buildActionButton(
-                    icon: Icons.arrow_upward,
+                    icon: Icons.south_west,
                     label: 'Depositar',
                     onPressed: () => _showTransactionDialog(account, true),
                   ),
                   _buildActionButton(
-                    icon: Icons.arrow_downward,
+                    icon: Icons.north_east,
                     label: 'Sacar',
                     onPressed: () => _showTransactionDialog(account, false),
                   ),
@@ -772,11 +733,6 @@ class _BankAccountsScreenState extends State<BankAccountsScreen> {
                     icon: Icons.swap_horiz,
                     label: 'Transferir',
                     onPressed: () => _showTransferDialog(account),
-                  ),
-                  _buildActionButton(
-                    icon: Icons.edit,
-                    label: 'Editar',
-                    onPressed: () => _showAccountForm(account: account),
                   ),
                 ],
               ),
@@ -803,7 +759,7 @@ class _BankAccountsScreenState extends State<BankAccountsScreen> {
             const SizedBox(height: 4),
             Text(
               label,
-              style: const TextStyle(fontSize: 12),
+              style: Theme.of(context).textTheme.bodySmall,
             ),
           ],
         ),

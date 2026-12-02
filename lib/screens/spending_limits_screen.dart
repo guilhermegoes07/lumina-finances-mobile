@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../models/transaction.dart';
 import '../widgets/keyboard_aware_sheet.dart';
+import '../theme/app_theme.dart';
 
 class SpendingLimit {
   final String category;
@@ -89,12 +90,12 @@ class _SpendingLimitsScreenState extends State<SpendingLimitsScreen> {
           await UserDataRepository.instance.readList(key) ?? [];
       _limits = limitsJson.map((json) => SpendingLimit.fromJson(jsonDecode(json))).toList();
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Não foi possível carregar os limites.'),
-          backgroundColor: Colors.red,
-        ),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          appSnackBar(context, 'Não foi possível carregar os limites.',
+              kind: AppFeedback.error),
+        );
+      }
       _limits = [];
     } finally {
       if (mounted) {
@@ -116,10 +117,8 @@ class _SpendingLimitsScreenState extends State<SpendingLimitsScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Não foi possível salvar os limites.'),
-            backgroundColor: Colors.red,
-          ),
+          appSnackBar(context, 'Não foi possível salvar os limites.',
+              kind: AppFeedback.error),
         );
       }
     }
@@ -144,19 +143,15 @@ class _SpendingLimitsScreenState extends State<SpendingLimitsScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
+              Text(
                 'Adicionar Novo Limite',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                ),
+                style: Theme.of(context).textTheme.titleMedium,
               ),
               const SizedBox(height: 16),
               TextFormField(
                 controller: _categoryController,
                 decoration: const InputDecoration(
                   labelText: 'Categoria',
-                  border: OutlineInputBorder(),
                 ),
                 validator: (value) {
                   if (value == null || value.isEmpty) {
@@ -180,7 +175,6 @@ class _SpendingLimitsScreenState extends State<SpendingLimitsScreen> {
                 controller: _amountController,
                 decoration: const InputDecoration(
                   labelText: 'Valor Limite (R\$)',
-                  border: OutlineInputBorder(),
                 ),
                 keyboardType: TextInputType.number,
                 validator: (value) {
@@ -225,9 +219,6 @@ class _SpendingLimitsScreenState extends State<SpendingLimitsScreen> {
                     Navigator.pop(context);
                   }
                 },
-                style: ElevatedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                ),
                 child: const Text('Adicionar'),
               ),
               const SizedBox(height: 16),
@@ -262,19 +253,15 @@ class _SpendingLimitsScreenState extends State<SpendingLimitsScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
+              Text(
                 'Editar Limite',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                ),
+                style: Theme.of(context).textTheme.titleMedium,
               ),
               const SizedBox(height: 16),
               TextFormField(
                 controller: _categoryController,
                 decoration: const InputDecoration(
                   labelText: 'Categoria',
-                  border: OutlineInputBorder(),
                 ),
                 validator: (value) {
                   if (value == null || value.isEmpty) {
@@ -299,7 +286,6 @@ class _SpendingLimitsScreenState extends State<SpendingLimitsScreen> {
                 controller: _amountController,
                 decoration: const InputDecoration(
                   labelText: 'Valor Limite (R\$)',
-                  border: OutlineInputBorder(),
                 ),
                 keyboardType: TextInputType.number,
                 validator: (value) {
@@ -346,9 +332,6 @@ class _SpendingLimitsScreenState extends State<SpendingLimitsScreen> {
                           Navigator.pop(context);
                         }
                       },
-                      style: ElevatedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                      ),
                       child: const Text('Salvar'),
                     ),
                   ),
@@ -383,7 +366,8 @@ class _SpendingLimitsScreenState extends State<SpendingLimitsScreen> {
                                 _amountController.clear();
                               },
                               style: TextButton.styleFrom(
-                                foregroundColor: Colors.red,
+                                foregroundColor:
+                                    Theme.of(context).colorScheme.error,
                               ),
                               child: const Text('Remover'),
                             ),
@@ -392,9 +376,8 @@ class _SpendingLimitsScreenState extends State<SpendingLimitsScreen> {
                       );
                     },
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.red,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      backgroundColor: Theme.of(context).colorScheme.error,
+                      foregroundColor: Theme.of(context).colorScheme.onError,
                     ),
                     child: const Text('Remover'),
                   ),
@@ -411,6 +394,9 @@ class _SpendingLimitsScreenState extends State<SpendingLimitsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
+    final app = AppColors.of(context);
     return Scaffold(
       appBar: AppBar(
         title: const Text('Limites de Gastos'),
@@ -424,7 +410,6 @@ class _SpendingLimitsScreenState extends State<SpendingLimitsScreen> {
               children: [
                 // Explicação
                 Card(
-                  elevation: 1,
                   child: Padding(
                     padding: const EdgeInsets.all(16.0),
                     child: Column(
@@ -434,24 +419,19 @@ class _SpendingLimitsScreenState extends State<SpendingLimitsScreen> {
                           children: [
                             Icon(
                               Icons.info_outline,
-                              color: Theme.of(context).primaryColor,
+                              color: cs.primary,
                             ),
                             const SizedBox(width: 8),
-                            const Text(
+                            Text(
                               'Controle seus gastos',
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                              ),
+                              style: tt.titleMedium,
                             ),
                           ],
                         ),
                         const SizedBox(height: 8),
-                        const Text(
+                        Text(
                           'Defina um teto de gasto por categoria. O gasto é calculado com as saídas do mês atual.',
-                          style: TextStyle(
-                            fontSize: 14,
-                          ),
+                          style: tt.bodyMedium,
                         ),
                       ],
                     ),
@@ -459,6 +439,31 @@ class _SpendingLimitsScreenState extends State<SpendingLimitsScreen> {
                 ),
                 
                 const SizedBox(height: 16),
+                
+                if (_limits.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 24),
+                    child: Column(
+                      children: [
+                        Icon(Icons.speed_outlined, size: 64, color: cs.outline),
+                        const SizedBox(height: 16),
+                        Text('Nenhum limite ainda', style: tt.titleMedium),
+                        const SizedBox(height: 8),
+                        Text(
+                          'Crie um limite para acompanhar seus gastos por categoria',
+                          textAlign: TextAlign.center,
+                          style: tt.bodyMedium
+                              ?.copyWith(color: cs.onSurfaceVariant),
+                        ),
+                        const SizedBox(height: 24),
+                        ElevatedButton.icon(
+                          onPressed: _addLimit,
+                          icon: const Icon(Icons.add),
+                          label: const Text('Criar limite'),
+                        ),
+                      ],
+                    ),
+                  ),
                 
                 // Lista de limites
                 ..._limits.asMap().entries.map((entry) {
@@ -469,8 +474,12 @@ class _SpendingLimitsScreenState extends State<SpendingLimitsScreen> {
                           .expensesByCategoryInMonth(
                               entry.value.category, DateTime.now()));
                   
+                  final progressColor =
+                      app.progressColor(limit.progress, higherIsBetter: false);
+                  final percentText =
+                      '${(limit.progress * 100).toStringAsFixed(1)}%';
+                  
                   return Card(
-                    elevation: 2,
                     margin: const EdgeInsets.only(bottom: 12),
                     child: InkWell(
                       onTap: () => _editLimit(index),
@@ -485,32 +494,26 @@ class _SpendingLimitsScreenState extends State<SpendingLimitsScreen> {
                                 Expanded(
                                   child: Text(
                                     limit.category,
-                                    style: const TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.bold,
-                                    ),
+                                    style: tt.titleMedium,
                                   ),
                                 ),
                                 Text(
                                   brl.format(limit.amount),
-                                  style: TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.bold,
-                                    color: Theme.of(context).primaryColor,
+                                  style: AppTypography.money(
+                                    tt.titleMedium?.copyWith(color: cs.primary),
                                   ),
                                 ),
                               ],
                             ),
                             const SizedBox(height: 8),
-                            LinearProgressIndicator(
-                              value: limit.progress.clamp(0.0, 1.0),
-                              backgroundColor: Colors.grey[200],
-                              valueColor: AlwaysStoppedAnimation<Color>(
-                                limit.progress > 0.9
-                                    ? Colors.red
-                                    : limit.progress > 0.7
-                                        ? Colors.orange
-                                        : Theme.of(context).primaryColor,
+                            Semantics(
+                              label:
+                                  'Uso do limite de ${limit.category}: $percentText',
+                              excludeSemantics: true,
+                              child: LinearProgressIndicator(
+                                value: limit.progress.clamp(0.0, 1.0),
+                                valueColor:
+                                    AlwaysStoppedAnimation<Color>(progressColor),
                               ),
                             ),
                             const SizedBox(height: 8),
@@ -519,18 +522,17 @@ class _SpendingLimitsScreenState extends State<SpendingLimitsScreen> {
                               children: [
                                 Text(
                                   'Gasto no mês: ${brl.format(limit.spent)}',
-                                  style: const TextStyle(
-                                    color: Colors.grey,
+                                  style: AppTypography.money(
+                                    tt.bodyMedium
+                                        ?.copyWith(color: cs.onSurfaceVariant),
                                   ),
                                 ),
                                 Text(
-                                  '${(limit.progress * 100).toStringAsFixed(1)}%',
-                                  style: TextStyle(
-                                    color: limit.progress > 0.9
-                                        ? Colors.red
-                                        : limit.progress > 0.7
-                                            ? Colors.orange
-                                            : Colors.grey,
+                                  percentText,
+                                  style: tt.bodyMedium?.copyWith(
+                                    color: limit.progress > 0.7
+                                        ? progressColor
+                                        : cs.onSurfaceVariant,
                                     fontWeight: FontWeight.bold,
                                   ),
                                 ),
@@ -547,6 +549,7 @@ class _SpendingLimitsScreenState extends State<SpendingLimitsScreen> {
               ],
             )),
       floatingActionButton: FloatingActionButton(
+        tooltip: 'Novo limite',
         onPressed: _addLimit,
         child: const Icon(Icons.add),
       ),
