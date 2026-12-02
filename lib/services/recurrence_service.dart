@@ -51,6 +51,52 @@ class RecurrenceService {
     return out;
   }
 
+  static Transaction _occurrenceOf(Transaction t, DateTime d,
+          {required String source}) =>
+      Transaction(
+        title: t.title,
+        amount: t.amount,
+        date: d,
+        category: t.category,
+        type: t.type,
+        isRecurring: false,
+        recurrenceFrequency: t.recurrenceFrequency,
+        description: t.description,
+        source: source,
+        accountId: t.accountId,
+        recurrenceOf: t.id,
+      );
+
+  /// Ocorrências futuras (depois de hoje) até o fim do mês daqui a [months]
+  /// meses, calculadas e NUNCA gravadas (source 'projection', sem id). O
+  /// lançamento de verdade só é criado por [generate] quando a data chega.
+  static List<Transaction> project(
+    List<Transaction> transactions, {
+    required DateTime today,
+    int months = 12,
+    Map<String, String> state = const {},
+  }) {
+    final hoje = DateTime(today.year, today.month, today.day);
+    final horizon = DateTime(hoje.year, hoje.month + months + 1, 0);
+    final out = <Transaction>[];
+    for (final t in transactions) {
+      if (!t.isRecurring || t.id == null) continue;
+      final last = state['${t.id}'] == null
+          ? null
+          : DateTime.tryParse(state['${t.id}']!);
+      final anchor = DateTime(t.date.year, t.date.month, t.date.day);
+      var after = last ?? anchor;
+      if (after.isBefore(hoje)) after = hoje;
+      for (var k = 1; k <= maxPerRun; k++) {
+        final d = occurrence(anchor, t.recurrenceFrequency, k);
+        if (d.isAfter(horizon)) break;
+        if (d.isAfter(after)) out.add(_occurrenceOf(t, d, source: 'projection'));
+      }
+    }
+    out.sort((a, b) => a.date.compareTo(b.date));
+    return out;
+  }
+
   static String _fmt(DateTime d) =>
       '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
@@ -72,16 +118,7 @@ class RecurrenceService {
       final dates = dueDates(t.date, t.recurrenceFrequency, last, today);
       if (dates.isEmpty) continue;
       for (final d in dates) {
-        novas.add(Transaction(
-          title: t.title,
-          amount: t.amount,
-          date: d,
-          category: t.category,
-          type: t.type,
-          isRecurring: false,
-          recurrenceFrequency: t.recurrenceFrequency,
-          description: t.description,
-        ));
+        novas.add(_occurrenceOf(t, d, source: 'recurrence'));
       }
       state[key] = _fmt(dates.last);
       changed = true;

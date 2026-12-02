@@ -3,6 +3,8 @@ import 'package:intl/intl.dart';
 import '../services/auth_service.dart';
 import '../security/secure_store.dart';
 import '../security/user_data_repository.dart';
+import '../finance/ledger.dart';
+import '../services/recurrence_service.dart';
 import 'dart:convert';
 import 'package:provider/provider.dart';
 import 'package:flutter/material.dart';
@@ -18,6 +20,24 @@ class Transaction {
   final String recurrenceFrequency; // 'daily', 'weekly', 'monthly', 'yearly'
   final String description;
 
+  /// De onde veio: 'manual', 'import', 'recurrence', 'installment' ou
+  /// 'projection' (ocorrência futura calculada, nunca gravada).
+  final String source;
+
+  /// Conta bancária (BankAccount.id) a que o lançamento pertence.
+  final String? accountId;
+
+  /// Importação que criou o lançamento (para desfazer o lote inteiro).
+  final String? importBatchId;
+
+  /// Identificador do banco (FITID do OFX, "Identificador" do Nubank).
+  final String? externalId;
+
+  /// Id do lançamento recorrente que originou esta ocorrência.
+  final int? recurrenceOf;
+
+  final DateTime? createdAt;
+
   Transaction({
     this.id,
     required this.title,
@@ -28,8 +48,67 @@ class Transaction {
     this.isRecurring = false,
     this.recurrenceFrequency = 'monthly',
     this.description = '',
+    this.source = 'manual',
+    this.accountId,
+    this.importBatchId,
+    this.externalId,
+    this.recurrenceOf,
+    this.createdAt,
   });
 
+  bool get isIncome => type == 'income';
+
+  /// Valor com sinal: entrada positiva, saída negativa.
+  double get signedAmount => isIncome ? amount : -amount;
+
+  static const _unset = Object();
+
+  Transaction copyWith({
+    Object? id = _unset,
+    String? title,
+    double? amount,
+    DateTime? date,
+    String? category,
+    String? type,
+    bool? isRecurring,
+    String? recurrenceFrequency,
+    String? description,
+    String? source,
+    Object? accountId = _unset,
+    Object? importBatchId = _unset,
+    Object? externalId = _unset,
+    Object? recurrenceOf = _unset,
+    Object? createdAt = _unset,
+  }) =>
+      Transaction(
+        id: identical(id, _unset) ? this.id : id as int?,
+        title: title ?? this.title,
+        amount: amount ?? this.amount,
+        date: date ?? this.date,
+        category: category ?? this.category,
+        type: type ?? this.type,
+        isRecurring: isRecurring ?? this.isRecurring,
+        recurrenceFrequency: recurrenceFrequency ?? this.recurrenceFrequency,
+        description: description ?? this.description,
+        source: source ?? this.source,
+        accountId:
+            identical(accountId, _unset) ? this.accountId : accountId as String?,
+        importBatchId: identical(importBatchId, _unset)
+            ? this.importBatchId
+            : importBatchId as String?,
+        externalId: identical(externalId, _unset)
+            ? this.externalId
+            : externalId as String?,
+        recurrenceOf: identical(recurrenceOf, _unset)
+            ? this.recurrenceOf
+            : recurrenceOf as int?,
+        createdAt: identical(createdAt, _unset)
+            ? this.createdAt
+            : createdAt as DateTime?,
+      );
+
+  /// Campos opcionais só são gravados quando têm valor, para o formato
+  /// salvo continuar igual ao das versões anteriores.
   Map<String, dynamic> toMap() {
     return {
       'id': id,
@@ -41,20 +120,35 @@ class Transaction {
       'isRecurring': isRecurring ? 1 : 0,
       'recurrenceFrequency': recurrenceFrequency,
       'description': description,
+      if (source != 'manual') 'source': source,
+      if (accountId != null) 'accountId': accountId,
+      if (importBatchId != null) 'importBatchId': importBatchId,
+      if (externalId != null) 'externalId': externalId,
+      if (recurrenceOf != null) 'recurrenceOf': recurrenceOf,
+      if (createdAt != null) 'createdAt': createdAt!.toIso8601String(),
     };
   }
 
   factory Transaction.fromMap(Map<String, dynamic> map) {
     return Transaction(
-      id: map['id'],
-      title: map['title'],
-      amount: map['amount'],
+      id: (map['id'] as num?)?.toInt(),
+      title: (map['title'] as String?) ?? '',
+      amount: (map['amount'] as num).toDouble(),
       date: DateFormat('yyyy-MM-dd').parse(map['date']),
-      category: map['category'],
+      category: (map['category'] as String?) ?? 'Outros',
       type: map['type'],
-      isRecurring: map['isRecurring'] == 1,
-      recurrenceFrequency: map['recurrenceFrequency'],
-      description: map['description'],
+      isRecurring: map['isRecurring'] == 1 || map['isRecurring'] == true,
+      recurrenceFrequency:
+          (map['recurrenceFrequency'] as String?) ?? 'monthly',
+      description: (map['description'] as String?) ?? '',
+      source: (map['source'] as String?) ?? 'manual',
+      accountId: map['accountId'] as String?,
+      importBatchId: map['importBatchId'] as String?,
+      externalId: map['externalId'] as String?,
+      recurrenceOf: (map['recurrenceOf'] as num?)?.toInt(),
+      createdAt: map['createdAt'] == null
+          ? null
+          : DateTime.tryParse(map['createdAt'] as String),
     );
   }
 }
@@ -68,24 +162,66 @@ class TransactionModel extends ChangeNotifier {
     return sortedTransactions;
   }
 
-  List<Transaction> get incomes {
-    final incomeTransactions = _transactions.where((t) => t.type == 'income').toList();
-    incomeTransactions.sort((a, b) => b.date.compareTo(a.date)); // Mais recentes primeiro
-    return incomeTransactions;
-  }
-  
-  List<Transaction> get expenses {
-    final expenseTransactions = _transactions.where((t) => t.type == 'expense').toList();
-    expenseTransactions.sort((a, b) => b.date.compareTo(a.date)); // Mais recentes primeiro
-    return expenseTransactions;
+  /// Entradas que já aconteceram (data até hoje), mais recentes primeiro.
+  /// Agendadas (data futura) ficam de fora até a data chegar.
+  List<Transaction> get incomes => _realized('income');
+
+  /// Saídas que já aconteceram (data até hoje), mais recentes primeiro.
+  List<Transaction> get expenses => _realized('expense');
+
+  List<Transaction> _realized(String type) {
+    final hoje = dateOnly(DateTime.now());
+    return _transactions
+        .where((t) => t.type == type && !dateOnly(t.date).isAfter(hoje))
+        .toList()
+      ..sort((a, b) => b.date.compareTo(a.date));
   }
 
-  double get balance => incomes.fold(0.0, (sum, item) => sum + item.amount) - 
-                       expenses.fold(0.0, (sum, item) => sum + item.amount);
+  /// Saldo de hoje: saldo inicial + o que já aconteceu (agendados não entram).
+  double get balance => ledger().currentBalance;
 
   double get totalIncome => incomes.fold(0.0, (sum, item) => sum + item.amount);
 
   double get totalExpenses => expenses.fold(0.0, (sum, item) => sum + item.amount);
+
+  OpeningBalance? _opening;
+  Map<String, String> _recurrenceState = {};
+
+  OpeningBalance? get openingBalance => _opening;
+
+  /// Visão no tempo (saldo de hoje, agendados, previsto, meses) com as
+  /// recorrências projetadas para os próximos 12 meses.
+  Ledger ledger({DateTime? today}) {
+    final hoje = today ?? DateTime.now();
+    return Ledger(
+      today: hoje,
+      transactions: _transactions,
+      opening: _opening,
+      projections: RecurrenceService.project(_transactions,
+          today: hoje, state: _recurrenceState),
+    );
+  }
+
+  Future<void> setOpeningBalance(OpeningBalance? value) async {
+    if (value == null) {
+      await _repo.removeUserValue(_openingName);
+    } else {
+      await _repo.writeUserJson(_openingName, value.toJson());
+    }
+    _opening = value;
+    notifyListeners();
+  }
+
+  /// Cria as ocorrências recorrentes que venceram até hoje (sem duplicar).
+  Future<int> runRecurrence({DateTime? now}) async {
+    final added = await RecurrenceService.generate(
+        this, _RepoRecurrenceStore(this),
+        now: now);
+    return added;
+  }
+
+  static const _openingName = 'openingBalance';
+  static const _recurrenceName = 'recurrenceState';
 
   TransactionModel() {
     loadTransactions();
@@ -94,6 +230,8 @@ class TransactionModel extends ChangeNotifier {
   static void reset(BuildContext context) {
     final model = Provider.of<TransactionModel>(context, listen: false);
     model._transactions = [];
+    model._opening = null;
+    model._recurrenceState = {};
     model.notifyListeners();
   }
 
@@ -108,17 +246,7 @@ class TransactionModel extends ChangeNotifier {
     }
   }
 
-  static Transaction _withId(Transaction t, int id) => Transaction(
-        id: id,
-        title: t.title,
-        amount: t.amount,
-        date: t.date,
-        category: t.category,
-        type: t.type,
-        isRecurring: t.isRecurring,
-        recurrenceFrequency: t.recurrenceFrequency,
-        description: t.description,
-      );
+  static Transaction _withId(Transaction t, int id) => t.copyWith(id: id);
 
   /// Garante que toda transação gravada tenha id (dados de versões antigas).
   Future<void> migrateTransactionsAddIds() async {
@@ -149,8 +277,23 @@ class TransactionModel extends ChangeNotifier {
           .map((j) => Transaction.fromMap(jsonDecode(j)))
           .toList();
     }
+    OpeningBalance? opening;
+    Map<String, String> recState = {};
+    if (key != null) {
+      try {
+        opening = OpeningBalance.fromJson(await _repo.readUserJson(_openingName));
+        final raw = await _repo.readUserJson(_recurrenceName);
+        if (raw is Map) {
+          recState = raw.map((k, v) => MapEntry('$k', '$v'));
+        }
+      } on SecureStoreException {
+        // valores auxiliares ilegíveis: segue sem eles
+      }
+    }
     if (AuthService.sessionEpoch.value != epoch) return;
     _transactions = loaded;
+    _opening = opening;
+    _recurrenceState = recState;
     notifyListeners();
   }
 
@@ -167,8 +310,10 @@ class TransactionModel extends ChangeNotifier {
         newId = ids.reduce((a, b) => a > b ? a : b) + 1;
       }
     }
-    final transactionWithId =
-        transaction.id == null ? _withId(transaction, newId) : transaction;
+    final transactionWithId = (transaction.id == null
+            ? _withId(transaction, newId)
+            : transaction)
+        .copyWith(createdAt: transaction.createdAt ?? DateTime.now());
 
     jsonList.add(jsonEncode(transactionWithId.toMap()));
     await _repo.writeList(key, jsonList);
@@ -186,22 +331,39 @@ class TransactionModel extends ChangeNotifier {
       ].join('|');
 
   /// Adiciona várias transações numa única gravação, ignorando as que já
-  /// existem (mesma assinatura). Retorna quantas foram efetivamente adicionadas.
-  Future<int> addTransactions(List<Transaction> items) async {
+  /// existem: mesmo identificador do banco (FITID) quando há, senão mesma
+  /// assinatura. Com [importBatchId], todas ficam marcadas com o lote para
+  /// poder desfazer a importação. Retorna quantas foram adicionadas.
+  Future<int> addTransactions(List<Transaction> items,
+      {String? importBatchId}) async {
     final key = await _repo.userKey(_storeName);
     if (key == null) return 0;
     final jsonList = await _readRaw(key);
 
     final existing = _transactions.map(_signature).toSet();
+    final externalIds = _transactions
+        .map((t) => t.externalId)
+        .whereType<String>()
+        .toSet();
     var nextId = _transactions
             .map((t) => t.id ?? 0)
             .fold<int>(0, (a, b) => a > b ? a : b) +
         1;
+    final now = DateTime.now();
     var added = 0;
     for (final t in items) {
-      final sig = _signature(t);
-      if (!existing.add(sig)) continue;
-      jsonList.add(jsonEncode(_withId(t, nextId++).toMap()));
+      final ext = t.externalId;
+      if (ext != null) {
+        if (!externalIds.add(ext)) continue;
+      } else if (!existing.add(_signature(t))) {
+        continue;
+      }
+      final novo = t.copyWith(
+        id: nextId++,
+        importBatchId: importBatchId ?? t.importBatchId,
+        createdAt: t.createdAt ?? now,
+      );
+      jsonList.add(jsonEncode(novo.toMap()));
       added++;
     }
     if (added > 0) {
@@ -209,6 +371,27 @@ class TransactionModel extends ChangeNotifier {
       await loadTransactions();
     }
     return added;
+  }
+
+  /// Desfaz uma importação: apaga todos os lançamentos do lote.
+  Future<int> deleteBatch(String importBatchId) async {
+    final key = await _repo.userKey(_storeName);
+    if (key == null) return 0;
+    final jsonList = await _readRaw(key);
+    final kept = <String>[];
+    var removed = 0;
+    for (final j in jsonList) {
+      if (Transaction.fromMap(jsonDecode(j)).importBatchId == importBatchId) {
+        removed++;
+      } else {
+        kept.add(j);
+      }
+    }
+    if (removed > 0) {
+      await _repo.writeList(key, kept);
+      await loadTransactions();
+    }
+    return removed;
   }
 
   Future<void> updateTransaction(Transaction transaction) async {
@@ -296,4 +479,22 @@ class TransactionModel extends ChangeNotifier {
     
     return result;
   }
-} 
+}
+
+/// Estado da recorrência (última ocorrência gerada por modelo) guardado
+/// cifrado por usuário.
+class _RepoRecurrenceStore implements RecurrenceStateStore {
+  _RepoRecurrenceStore(this.model);
+  final TransactionModel model;
+
+  @override
+  Future<Map<String, String>> read() async => Map.of(model._recurrenceState);
+
+  @override
+  Future<void> write(Map<String, String> state) async {
+    await UserDataRepository.instance
+        .writeUserJson(TransactionModel._recurrenceName, state);
+    model._recurrenceState = Map.of(state);
+    model.notifyListeners();
+  }
+}
