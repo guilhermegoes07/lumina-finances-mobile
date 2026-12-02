@@ -274,6 +274,8 @@ class AppColors extends ThemeExtension<AppColors> {
     'Saúde': 4,
     'Educação': 5,
     'Compras': 6,
+    'Cartão de crédito': 8,
+    'Assinaturas': 9,
     // receitas
     'Salário': 2,
     'Investimentos': 0,
@@ -287,7 +289,7 @@ class AppColors extends ThemeExtension<AppColors> {
   Color categoryColor(String category) {
     final index = _categoryIndex[category] ??
         (category.codeUnits.fold<int>(0, (a, b) => (a * 31 + b) & 0x7fffffff) %
-            (chartPalette.length - 1));
+            7); // só as 7 cores genéricas (sem Outros e as fixas)
     return chartPalette[index % chartPalette.length];
   }
 
@@ -344,6 +346,8 @@ class AppColors extends ThemeExtension<AppColors> {
       Color(0xFF0E7490), // ciano
       Color(0xFF4D7C0F), // oliva
       Color(0xFF475569), // ardósia (Outros)
+      Color(0xFF4338CA), // índigo (Cartão de crédito)
+      Color(0xFF854D0E), // âmbar (Assinaturas)
     ],
   );
 
@@ -380,6 +384,8 @@ class AppColors extends ThemeExtension<AppColors> {
       Color(0xFF67E8F9), // ciano
       Color(0xFFBEF264), // oliva
       Color(0xFF94A3B8), // ardósia (Outros)
+      Color(0xFFA5B4FC), // índigo (Cartão de crédito)
+      Color(0xFFFDE047), // âmbar (Assinaturas)
     ],
   );
 

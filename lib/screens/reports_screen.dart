@@ -1,6 +1,7 @@
 import 'package:intl/intl.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'category_spending_screen.dart';
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:share_plus/share_plus.dart';
@@ -321,9 +322,24 @@ class _ReportsScreenState extends State<ReportsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    'Despesas por Categoria',
-                    style: tt.titleMedium,
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Despesas por Categoria',
+                          style: tt.titleMedium,
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                              builder: (_) => CategorySpendingScreen(
+                                  month: _endDate)),
+                        ),
+                        child: const Text('Ver detalhes'),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: AppSpacing.sm),
                   expensesByCategory.isEmpty

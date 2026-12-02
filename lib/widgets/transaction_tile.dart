@@ -4,6 +4,8 @@ import 'package:provider/provider.dart';
 
 import '../finance/ledger.dart';
 import '../models/transaction.dart';
+import '../import/import_service.dart';
+import '../services/database_service.dart';
 import '../screens/transaction_screen.dart';
 import '../theme/app_theme.dart';
 import '../utils/money.dart';
@@ -149,11 +151,32 @@ Future<void> showTransactionDetails(BuildContext context, Transaction t) {
                 ],
               ),
               const SizedBox(height: 8),
-              Text('${t.category} • $date',
-                  style: tt.bodyMedium?.copyWith(
-                      color: Theme.of(sheetContext)
-                          .colorScheme
-                          .onSurfaceVariant)),
+              Wrap(
+                spacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  ActionChip(
+                    avatar: CircleAvatar(
+                      backgroundColor:
+                          AppColors.of(sheetContext).categoryColor(t.category),
+                      radius: 6,
+                    ),
+                    label: Text(t.category),
+                    tooltip: 'Trocar categoria',
+                    onPressed: t.source == 'projection'
+                        ? null
+                        : () {
+                            Navigator.pop(sheetContext);
+                            changeTransactionCategory(context, t);
+                          },
+                  ),
+                  Text(date,
+                      style: tt.bodyMedium?.copyWith(
+                          color: Theme.of(sheetContext)
+                              .colorScheme
+                              .onSurfaceVariant)),
+                ],
+              ),
               const SizedBox(height: 8),
               Text(
                 'Valor: ${isExpense ? '-' : '+'}${brl.format(t.amount)}',
@@ -252,4 +275,69 @@ Future<void> confirmAndDeleteTransaction(
       ),
     ),
   );
+}
+
+/// Troca só a categoria de um lançamento já gravado (com Desfazer). Em
+/// lançamento importado, o leitor de extrato aprende a nova categoria.
+Future<void> changeTransactionCategory(
+    BuildContext context, Transaction t) async {
+  final model = Provider.of<TransactionModel>(context, listen: false);
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  List<String> categorias;
+  try {
+    categorias = (await DatabaseService.getCategories(t.type))
+        .map((c) => c['name'] as String)
+        .toList();
+  } catch (_) {
+    categorias = const ['Outros'];
+  }
+  if (!categorias.contains(t.category)) categorias = [...categorias, t.category];
+  if (!context.mounted) return;
+
+  final nova = await showModalBottomSheet<String>(
+    context: context,
+    showDragHandle: true,
+    isScrollControlled: true,
+    builder: (ctx) {
+      final app = AppColors.of(ctx);
+      return SafeArea(
+        child: ConstrainedBox(
+          constraints:
+              BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.8),
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+                child: Text('Categoria de "${displayTitle(t)}"',
+                    style: Theme.of(ctx).textTheme.titleMedium),
+              ),
+              for (final c in categorias)
+                ListTile(
+                  leading: CircleAvatar(
+                      backgroundColor: app.categoryColor(c), radius: 8),
+                  title: Text(c),
+                  trailing: c == t.category ? const Icon(Icons.check) : null,
+                  selected: c == t.category,
+                  onTap: () => Navigator.pop(ctx, c),
+                ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+  if (nova == null || nova == t.category) return;
+
+  await model.updateTransaction(t.copyWith(category: nova));
+  if (t.source == 'import' || t.source == 'installment') {
+    await ImportService.learnCategory(t.title, nova);
+  }
+  messenger?.showSnackBar(SnackBar(
+    content: Text('Categoria alterada para $nova'),
+    action: SnackBarAction(
+      label: 'Desfazer',
+      onPressed: () => model.updateTransaction(t),
+    ),
+  ));
 }

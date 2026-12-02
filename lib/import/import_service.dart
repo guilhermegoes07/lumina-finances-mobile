@@ -138,6 +138,15 @@ class ImportService {
     return CategorySuggester();
   }
 
+  /// O usuário corrigiu a categoria de um lançamento importado: as próximas
+  /// importações com a mesma descrição já vêm nessa categoria.
+  static Future<void> learnCategory(String description, String category) async {
+    if (description.trim().isEmpty) return;
+    final s = await loadSuggester();
+    s.learn(description, category);
+    await UserPrefsJson.write(categoryRulesName, s.toJson());
+  }
+
   /// Ganchos da tela de revisão com os leitores de verdade.
   static Future<ReviewHooks> reviewHooks() async {
     final suggester = await loadSuggester();

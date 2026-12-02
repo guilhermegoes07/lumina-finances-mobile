@@ -33,9 +33,16 @@ final _rules = <_Rule>[
   _Rule(r'\b(ifood|ifd|rappi|uber ?eats|aiqfome|ze delivery|restaurante|padaria|panificadora|lanchonete|pizzaria|'
       r'hamburgueria|burger|mcdonald|mc donalds|habibs|subway|starbucks|cafeteria|acougue|hortifruti|sorveteria|'
       r'doceria|confeitaria|bar|boteco)\b', ['Alimentação', 'Restaurante', 'Restaurantes', 'Comida']),
-  _Rule(r'\b(netflix|spotify|disney|hbo|globoplay|deezer|prime video|amazon prime|youtube premium|apple com bill|'
-      r'steam|playstation|xbox|nintendo|crunchyroll|paramount|cinema|cinemark|ingresso|ingressos|sympla|eventim)\b',
-      ['Lazer', 'Assinaturas', 'Entretenimento']),
+  // Pagamento da fatura do cartão (sai da conta corrente).
+  _Rule(r'\b(pagamento (de |da )?fatura|pagto fatura|pgto fatura|fatura (do )?cartao|pagamento cartao)\b',
+      ['Cartão de crédito', 'Cartão', 'Outros']),
+  // Serviços por assinatura.
+  _Rule(r'\b(netflix|spotify|disney|hbo|max|globoplay|deezer|prime video|amazon prime|youtube premium|'
+      r'apple com bill|icloud|google one|crunchyroll|paramount|chatgpt|openai|microsoft 365|office 365|adobe|'
+      r'canva|dropbox|assinatura|assinaturas)\b',
+      ['Assinaturas', 'Lazer', 'Entretenimento']),
+  _Rule(r'\b(steam|playstation|xbox|nintendo|cinema|cinemark|ingresso|ingressos|sympla|eventim)\b',
+      ['Lazer', 'Entretenimento']),
   _Rule(r'\b(mercado ?livre|mercado ?pago|amazon|shopee|aliexpress|magalu|magazine luiza|americanas|shein|'
       r'casas bahia|renner|riachuelo|c&a|centauro|netshoes|kabum)\b', ['Compras']),
   _Rule(r'\b(supermercado|supermercados|hipermercado|mercado|mercadinho|mercearia|carrefour|assai|atacadao|'

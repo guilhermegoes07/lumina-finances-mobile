@@ -17,7 +17,7 @@ class DatabaseService {
     
     return openDatabase(
       path,
-      version: 2,
+      version: 3,
       onCreate: _createDatabase,
       onUpgrade: _upgradeDatabase,
     );
@@ -75,13 +75,43 @@ class DatabaseService {
     'color': 0xFF9E9E9E,
   };
 
-  /// v2: "Outros" também nas categorias de saída (instalações existentes).
+  /// Categorias de saída adicionadas depois da primeira versão.
+  static const List<Map<String, dynamic>> _novasDespesas = [
+    {'name': 'Cartão de crédito', 'type': 'expense', 'icon': 'credit_card', 'color': 0xFF4338CA},
+    {'name': 'Assinaturas', 'type': 'expense', 'icon': 'subscriptions', 'color': 0xFF854D0E},
+  ];
+
+  /// Categorias padrão que faltam numa instalação existente (por nome e
+  /// tipo), para a migração não duplicar nem mexer nas que já existem.
+  static List<Map<String, dynamic>> missingDefaultCategories(
+      List<Map<String, dynamic>> existing) {
+    final tem = {for (final c in existing) '${c['type']}|${c['name']}'};
+    return [
+      for (final c in [_outrosDespesa, ..._novasDespesas])
+        if (!tem.contains('${c['type']}|${c['name']}')) c,
+    ];
+  }
+
+  /// "Outros" sempre por último; o resto na ordem de criação.
+  static List<Map<String, dynamic>> sortCategories(
+      List<Map<String, dynamic>> list) {
+    final r = List<Map<String, dynamic>>.of(list);
+    final outros = r.where((c) => c['name'] == 'Outros').toList();
+    r.removeWhere((c) => c['name'] == 'Outros');
+    return [...r, ...outros];
+  }
+
+  /// v2: "Outros" nas saídas; v3: Cartão de crédito e Assinaturas.
+  /// Só acrescenta: nenhuma categoria existente é alterada ou apagada.
   static Future<void> _upgradeDatabase(
       Database db, int oldVersion, int newVersion) async {
-    if (oldVersion < 2) {
-      final existe = await db.query('categories',
-          where: 'name = ? AND type = ?', whereArgs: ['Outros', 'expense']);
-      if (existe.isEmpty) await db.insert('categories', _outrosDespesa);
+    if (oldVersion < 3) {
+      final existentes = await db.query('categories');
+      final batch = db.batch();
+      for (final c in missingDefaultCategories(existentes)) {
+        batch.insert('categories', c);
+      }
+      await batch.commit(noResult: true);
     }
   }
 
@@ -94,6 +124,7 @@ class DatabaseService {
       {'name': 'Saúde', 'type': 'expense', 'icon': 'favorite', 'color': 0xFFFF9800},
       {'name': 'Educação', 'type': 'expense', 'icon': 'school', 'color': 0xFF795548},
       {'name': 'Compras', 'type': 'expense', 'icon': 'shopping_cart', 'color': 0xFFE91E63},
+      ..._novasDespesas,
       _outrosDespesa,
     ];
 
@@ -116,11 +147,11 @@ class DatabaseService {
   // Métodos auxiliares para gerenciar categorias
   static Future<List<Map<String, dynamic>>> getCategories(String type) async {
     final db = await database;
-    return db.query(
+    return sortCategories(await db.query(
       'categories',
       where: 'type = ?',
       whereArgs: [type],
-    );
+    ));
   }
 
   static Future<void> addCategory(Map<String, dynamic> category) async {

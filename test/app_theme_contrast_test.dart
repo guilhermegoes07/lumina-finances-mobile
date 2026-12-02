@@ -109,7 +109,7 @@ void main() {
         final l = AppTheme.light().extension<AppColors>()!;
         final d = AppTheme.dark().extension<AppColors>()!;
         final mid = l.lerp(d, 0.5);
-        expect(mid.chartPalette.length, 8);
+        expect(mid.chartPalette.length, 10);
         expect(l.categoryColor('Alimentação'), l.chartPalette[0]);
         expect(l.categoryColor('Categoria Nova'), isA<Color>());
       });

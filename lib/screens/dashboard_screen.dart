@@ -17,6 +17,7 @@ import '../models/bank_account_model.dart';
 import '../utils/finance_math.dart';
 import '../widgets/transaction_tile.dart';
 import 'transactions_screen.dart';
+import 'category_spending_screen.dart';
 import 'home_shell.dart';
 import '../widgets/user_avatar.dart';
 import '../theme/app_theme.dart';
@@ -303,7 +304,21 @@ class _DashboardScreenState extends State<DashboardScreen>
                 ],
               ),
 
-              const SizedBox(height: AppSpacing.xl),
+              const SizedBox(height: AppSpacing.sm),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                        builder: (_) => CategorySpendingScreen(month: _month)),
+                  ),
+                  icon: const Icon(Icons.donut_large),
+                  label: const Text('Gastos por categoria'),
+                ),
+              ),
+
+              const SizedBox(height: AppSpacing.md),
 
               Padding(
                 padding:
