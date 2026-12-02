@@ -133,12 +133,10 @@ class _ChatSupportScreenState extends State<ChatSupportScreen> {
 
     if (lowerMessage.contains('exportar') || lowerMessage.contains('dados')) {
       return 'Para exportar seus dados:\n\n'
-          '1. Acesse "Configurações"\n'
-          '2. Toque em "Exportar Dados"\n'
-          '3. Escolha o formato:\n'
-          '   • CSV - para análise em planilhas\n'
-          '   • PDF - relatório formatado\n\n'
-          'Os arquivos serão salvos e você poderá compartilhá-los ou salvá-los em outro local.';
+          '• Extrato completo (para guardar ou levar a outro aparelho): '
+          '"Relatórios" > "Gerenciar Extrato" > Salvar ou Compartilhar\n'
+          '• Relatório em PDF: "Configurações" > "Exportar Dados"\n\n'
+          'Atenção: o arquivo exportado não é criptografado.';
     }
 
     if (lowerMessage.contains('biometria') || lowerMessage.contains('pin') || lowerMessage.contains('segurança')) {

@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -12,6 +13,7 @@ import 'package:lumina_finances/models/transaction.dart';
 import 'package:lumina_finances/models/user_investment.dart';
 import 'package:lumina_finances/models/user_profile.dart';
 import 'package:lumina_finances/screens/dashboard_screen.dart';
+import 'package:lumina_finances/screens/ai_assistant_screen.dart';
 import 'package:lumina_finances/services/auth_service.dart';
 import 'package:lumina_finances/services/session_service.dart';
 
@@ -126,6 +128,67 @@ void main() {
       final u = await AuthService.getCurrentUser();
       expect(u!['name'], 'Novo Nome');
       expect(u['avatarUrl'], 'https://x.dev/a.png');
+    });
+  });
+
+  group('Gráfico do dashboard', () {
+    testWidgets('dois meses só com despesas não quebram o gráfico',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'users': '[${_user(_a)}]',
+        'loggedUserEmail': _a,
+        'transactions_$_a': [
+          _tx(1, DateTime(2026, 10, 5)),
+          _tx(2, DateTime(2026, 11, 5)),
+        ],
+      });
+      tester.view.physicalSize = const Size(1600, 1200);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(MultiProvider(
+        providers: [
+          ChangeNotifierProvider(create: (_) => UserProfile(name: 'A')),
+          ChangeNotifierProvider(create: (_) => TransactionModel()),
+          ChangeNotifierProvider(create: (_) => FinancialGoalModel()),
+          ChangeNotifierProvider(create: (_) => InvestmentModel()),
+        ],
+        child: const MaterialApp(home: DashboardScreen()),
+      ));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byType(LineChart), findsOneWidget);
+    });
+  });
+
+  group('Assistente', () {
+    testWidgets('usuário sem receitas não quebra o assistente', (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'users': '[${_user(_a)}]',
+        'loggedUserEmail': _a,
+        'transactions_$_a': [_tx(1, DateTime(2026, 11, 5))],
+      });
+      tester.view.physicalSize = const Size(1600, 1200);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final transactions = TransactionModel();
+      await tester.runAsync(() => transactions.loadTransactions());
+
+      await tester.pumpWidget(MultiProvider(
+        providers: [
+          ChangeNotifierProvider(create: (_) => UserProfile(name: 'A')),
+          ChangeNotifierProvider.value(value: transactions),
+          ChangeNotifierProvider(create: (_) => FinancialGoalModel()),
+          ChangeNotifierProvider(create: (_) => InvestmentModel()),
+        ],
+        child: const MaterialApp(home: AIAssistantScreen()),
+      ));
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 500));
+      }
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 2));
     });
   });
 

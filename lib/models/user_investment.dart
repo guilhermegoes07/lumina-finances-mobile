@@ -72,6 +72,7 @@ class UserInvestment {
   }
 
   double calculateProfitPercentage() {
+    if (amount <= 0) return 0;
     return (calculateProfit() / amount) * 100;
   }
 

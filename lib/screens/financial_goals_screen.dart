@@ -150,7 +150,12 @@ class _FinancialGoalsScreenState extends State<FinancialGoalsScreen> {
                     final pickedDate = await showDatePicker(
                       context: context,
                       initialDate: _selectedDeadline ?? DateTime.now().add(const Duration(days: 30)),
-                      firstDate: DateTime.now(),
+                      // Meta com prazo já vencido: o calendário precisa
+                      // aceitar a data atual dela como inicial.
+                      firstDate: (_selectedDeadline != null &&
+                              _selectedDeadline!.isBefore(DateTime.now()))
+                          ? _selectedDeadline!
+                          : DateTime.now(),
                       lastDate: DateTime.now().add(const Duration(days: 365 * 10)),
                     );
                     
@@ -262,17 +267,32 @@ class _FinancialGoalsScreenState extends State<FinancialGoalsScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Excluir Objetivo'),
-        content: Text('Tem certeza que deseja excluir o objetivo "${goal.name}"?'),
+        content: Text(goal.currentAmount > 0
+            ? 'Tem certeza que deseja excluir o objetivo "${goal.name}"? ${brl.format(goal.currentAmount)} já guardados voltam para o seu saldo.'
+            : 'Tem certeza que deseja excluir o objetivo "${goal.name}"?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
             child: const Text('Cancelar'),
           ),
           TextButton(
-            onPressed: () {
+            onPressed: () async {
               Navigator.pop(context);
               final goalModel = Provider.of<FinancialGoalModel>(context, listen: false);
-              goalModel.deleteGoal(goal.id);
+              final transactionModel = Provider.of<TransactionModel>(context, listen: false);
+              await goalModel.deleteGoal(goal.id);
+              // As contribuições foram lançadas como despesa; ao excluir a
+              // meta, o valor guardado volta para o saldo.
+              if (goal.currentAmount > 0) {
+                await transactionModel.addTransaction(Transaction(
+                  title: 'Resgate da meta: ${goal.name}',
+                  amount: goal.currentAmount,
+                  date: DateTime.now(),
+                  category: 'Metas Financeiras',
+                  type: 'income',
+                  description: 'Valor guardado devolvido ao excluir a meta',
+                ));
+              }
             },
             style: TextButton.styleFrom(
               foregroundColor: Colors.red,
@@ -336,27 +356,32 @@ class _FinancialGoalsScreenState extends State<FinancialGoalsScreen> {
                 Navigator.pop(context);
                 
                 final goalModel = Provider.of<FinancialGoalModel>(context, listen: false);
-                goalModel.addContribution(goal.id, amount);
-                
-                // Adicionar uma transação de despesa para refletir a contribuição na meta
                 final transactionModel = Provider.of<TransactionModel>(context, listen: false);
-                final transaction = Transaction(
-                  title: 'Contribuição: ${goal.name}',
-                  amount: amount,
-                  date: DateTime.now(),
-                  category: 'Metas Financeiras',
-                  type: 'expense',
-                  description: 'Contribuição para meta: ${goal.name}',
-                );
-                
-                transactionModel.addTransaction(transaction);
-                
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text('Contribuição de R\$ ${amount.toStringAsFixed(2)} adicionada! Saldo atualizado.'),
-                    backgroundColor: Colors.green,
-                  ),
-                );
+                final messenger = ScaffoldMessenger.of(context);
+                () async {
+                  // Limita ao que falta para a meta; a despesa registra só o
+                  // valor efetivamente aplicado.
+                  final aplicado = await goalModel.addContribution(goal.id, amount);
+                  if (aplicado <= 0) {
+                    messenger.showSnackBar(const SnackBar(
+                      content: Text('Esta meta já foi atingida.'),
+                    ));
+                    return;
+                  }
+                  await transactionModel.addTransaction(Transaction(
+                    title: 'Contribuição: ${goal.name}',
+                    amount: aplicado,
+                    date: DateTime.now(),
+                    category: 'Metas Financeiras',
+                    type: 'expense',
+                    description: 'Contribuição para meta: ${goal.name}',
+                  ));
+                  messenger.showSnackBar(SnackBar(
+                    content: Text(aplicado < amount
+                        ? 'Contribuição de ${brl.format(aplicado)} adicionada (o restante passaria do alvo).'
+                        : 'Contribuição de ${brl.format(aplicado)} adicionada! Saldo atualizado.'),
+                  ));
+                }();
               }
             },
             child: const Text('Adicionar'),
@@ -620,7 +645,7 @@ class _FinancialGoalsScreenState extends State<FinancialGoalsScreen> {
                           goal.daysLeftText,
                           style: TextStyle(
                             fontSize: 12,
-                            color: goal.daysLeft < 30
+                            color: (goal.daysLeft ?? 9999) < 30
                                 ? Colors.red
                                 : Colors.grey[600],
                           ),

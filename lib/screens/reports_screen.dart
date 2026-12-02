@@ -38,7 +38,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     } else if (period == '6M') {
       start = DateTime(now.year, now.month - 5, 1);
     } else {
-      start = DateTime(now.year - 1, now.month, 1);
+      start = DateTime(now.year, now.month - 11, 1); // 12 meses incluindo o atual
     }
     setState(() {
       _selectedPeriod = period;

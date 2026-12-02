@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../models/investment.dart';
 import '../models/app_settings.dart';
 import '../widgets/responsive.dart';
+import '../models/transaction.dart';
 
 class PortfolioScreen extends StatefulWidget {
   const PortfolioScreen({super.key});
@@ -231,7 +232,7 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
 
     return Column(
       children: categoryTotals.entries.map((entry) {
-        final percentage = (entry.value / total) * 100;
+        final percentage = total > 0 ? (entry.value / total) * 100 : 0.0;
         final categoryInfo = categories[entry.key] ?? {'name': entry.key, 'color': Colors.blue};
         
         return Padding(
@@ -584,13 +585,25 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
             child: const Text('Cancelar'),
           ),
           ElevatedButton(
-            onPressed: () {
+            onPressed: () async {
               final investmentModel = Provider.of<InvestmentModel>(context, listen: false);
-              investmentModel.removeUserInvestment(investment.id!);
+              final transactionModel = Provider.of<TransactionModel>(context, listen: false);
+              final messenger = ScaffoldMessenger.of(context);
               Navigator.pop(context);
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Investimento removido com sucesso'),
+              await investmentModel.removeUserInvestment(investment.id!);
+              // Estorna o valor aplicado: investir lançou uma despesa, então
+              // remover sem resgate deixava o saldo negativo para sempre.
+              await transactionModel.addTransaction(Transaction(
+                title: 'Resgate: ${investment.investmentName}',
+                amount: investment.amount,
+                date: DateTime.now(),
+                category: 'Investimento',
+                type: 'income',
+                description: 'Valor aplicado devolvido ao remover o investimento',
+              ));
+              messenger.showSnackBar(
+                SnackBar(
+                  content: Text('Investimento removido. ${investment.formattedAmount} voltaram para o saldo.'),
                   backgroundColor: Colors.green,
                 ),
               );

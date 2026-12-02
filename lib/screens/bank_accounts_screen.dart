@@ -412,37 +412,33 @@ class _BankAccountsScreenState extends State<BankAccountsScreen> {
               final amount = parseMoney(value);
               
               if (amount != null && amount > 0) {
+                final index = _accounts.indexWhere((a) => a.id == account.id);
+                if (index == -1) return;
+                final currentAccount = _accounts[index];
+                // Checa o saldo ANTES de fechar e alterar: antes o "return"
+                // saía só do setState e o aviso de sucesso aparecia mesmo assim.
+                if (!isDeposit && amount > currentAccount.balance) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Saldo insuficiente para esta operação'),
+                      backgroundColor: Colors.red,
+                    ),
+                  );
+                  return;
+                }
                 Navigator.pop(context);
-                
                 setState(() {
-                  final index = _accounts.indexWhere((a) => a.id == account.id);
-                  if (index != -1) {
-                    final currentAccount = _accounts[index];
-                    
-                    if (isDeposit) {
-                      currentAccount.deposit(amount);
-                    } else {
-                      // Verificar se há saldo suficiente
-                      if (amount > currentAccount.balance) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Saldo insuficiente para esta operação'),
-                            backgroundColor: Colors.red,
-                          ),
-                        );
-                        return;
-                      }
-                      
-                      currentAccount.withdraw(amount);
-                    }
-                    
-                    _saveAccounts();
+                  if (isDeposit) {
+                    currentAccount.deposit(amount);
+                  } else {
+                    currentAccount.withdraw(amount);
                   }
                 });
-                
+                _saveAccounts();
+
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
-                    content: Text('${isDeposit ? "Depósito" : "Saque"} de R\$ ${amount.toStringAsFixed(2)} realizado!'),
+                    content: Text('${isDeposit ? "Depósito" : "Saque"} de ${brl.format(amount)} realizado!'),
                     backgroundColor: Colors.green,
                   ),
                 );

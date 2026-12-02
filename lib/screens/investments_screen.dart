@@ -51,6 +51,9 @@ class _InvestmentsScreenState extends State<InvestmentsScreen> {
   }
 
   Future<void> _investInProduct(Investment investment) async {
+    // Guarda síncrona: o diálogo não reconstrói com o setState da tela, então
+    // um segundo toque rápido criaria investimento e despesa em dobro.
+    if (_isLoading) return;
     final transactionModel = Provider.of<TransactionModel>(context, listen: false);
     final investmentModel = Provider.of<InvestmentModel>(context, listen: false);
     
@@ -59,6 +62,17 @@ class _InvestmentsScreenState extends State<InvestmentsScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Valor inválido. Use o formato 1.234,56'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+
+    if (amount < investment.minAmount || amount > investment.maxAmount) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+              'Para ${investment.name}, o valor deve ficar entre ${_moneyFormat.format(investment.minAmount)} e ${_moneyFormat.format(investment.maxAmount)}.'),
           backgroundColor: Colors.red,
         ),
       );
@@ -76,12 +90,10 @@ class _InvestmentsScreenState extends State<InvestmentsScreen> {
       return;
     }
 
-    setState(() {
-      _isLoading = true;
-    });
+    _isLoading = true;
+    setState(() {});
 
     try {
-      
       // Criar transação de investimento (despesa)
       final investmentTransaction = Transaction(
         title: 'Investimento: ${investment.name}',

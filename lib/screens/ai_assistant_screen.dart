@@ -5,6 +5,8 @@ import '../models/user_profile.dart';
 import '../models/financial_goal.dart';
 import 'package:intl/intl.dart';
 import '../widgets/responsive.dart';
+import '../utils/finance_math.dart';
+import '../utils/money.dart';
 
 class AIAssistantScreen extends StatefulWidget {
   const AIAssistantScreen({super.key});
@@ -77,7 +79,7 @@ class _AIAssistantScreenState extends State<AIAssistantScreen> {
       welcomeMessage += 'Você tem um saldo positivo de R\$ ${balance.toStringAsFixed(2)}, o que é ótimo! ';
       
       // Adicionar mensagem sobre taxa de poupança
-      final savingsRate = healthData['savingsRate'] as double;
+      final savingsRate = (healthData['savingsRate'] as num).toDouble();
       if (savingsRate > 0.2) {
         welcomeMessage += 'Está conseguindo poupar ${(savingsRate * 100).toStringAsFixed(1)}% da sua renda, excelente! ';
       } else if (savingsRate > 0.1) {
@@ -137,7 +139,7 @@ class _AIAssistantScreenState extends State<AIAssistantScreen> {
     List<String> suggestions = [];
     
     // Sugestões baseadas na relação receitas/despesas
-    final expenseToIncomeRatio = healthData['expenseToIncomeRatio'] as double;
+    final expenseToIncomeRatio = (healthData['expenseToIncomeRatio'] as num).toDouble();
     if (expenseToIncomeRatio > 0.9) {
       suggestions.add('Suas despesas estão muito próximas ou ultrapassam suas receitas. Vamos analisar onde reduzir gastos?');
     } else if (expenseToIncomeRatio > 0.7) {
@@ -147,7 +149,7 @@ class _AIAssistantScreenState extends State<AIAssistantScreen> {
     // Sugestões baseadas na categoria de maior gasto
     if (budgetData['topExpenseCategory'] != null) {
       final topCategory = budgetData['topExpenseCategory'] as String;
-      final topAmount = budgetData['topExpenseAmount'] as double;
+      final topAmount = (budgetData['topExpenseAmount'] as num).toDouble();
       
       if (totalIncome > 0 && topAmount / totalIncome > 0.25) {
         suggestions.add('Seus gastos com $topCategory representam ${((topAmount / totalIncome) * 100).toStringAsFixed(0)}% da sua renda. Vamos analisar isso?');
@@ -245,7 +247,7 @@ class _AIAssistantScreenState extends State<AIAssistantScreen> {
       
       final score = healthData['score'] as int;
       final status = healthData['status'] as String;
-      final savingsRate = healthData['savingsRate'] as double;
+      final savingsRate = (healthData['savingsRate'] as num).toDouble();
       
       response = 'Sua saúde financeira está ${status.toLowerCase()}, com uma pontuação de $score/100. ';
       
@@ -385,7 +387,7 @@ class _AIAssistantScreenState extends State<AIAssistantScreen> {
         // Adicionar informações sobre categorias principais
         if (budgetData['topExpenseCategory'] != null) {
           final topCategory = budgetData['topExpenseCategory'] as String;
-          final topAmount = budgetData['topExpenseAmount'] as double;
+          final topAmount = (budgetData['topExpenseAmount'] as num).toDouble();
           
           response += ' Sua maior categoria de despesa é "${topCategory}" com R\$ ${topAmount.toStringAsFixed(2)}.';
           
@@ -445,12 +447,12 @@ class _AIAssistantScreenState extends State<AIAssistantScreen> {
       }
       
       // Adicionar recomendações com base na renda
-      final expenseRatio = healthData['expenseToIncomeRatio'] as double;
+      final expenseRatio = (healthData['expenseToIncomeRatio'] as num).toDouble();
       if (expenseRatio > 0.9) {
         response += 'Suas despesas estão consumindo ${(expenseRatio * 100).toStringAsFixed(1)}% da sua renda, o que é muito alto.';
         suggestions.add('Como distribuir melhor minha renda?');
       } else {
-        final savingsRate = healthData['savingsRate'] as double;
+        final savingsRate = (healthData['savingsRate'] as num).toDouble();
         response += 'Você está conseguindo poupar ${(savingsRate * 100).toStringAsFixed(1)}% da sua renda.';
         
         if (savingsRate < 0.2) {
@@ -492,16 +494,9 @@ class _AIAssistantScreenState extends State<AIAssistantScreen> {
         if (monthlySavingTarget > 0) {
           final monthsRemaining = remaining / monthlySavingTarget;
           if (monthsRemaining > 0) {
-            final years = (monthsRemaining / 12).floor();
-            final months = (monthsRemaining % 12).ceil();
-            
-            if (years > 0 && months > 0) {
-              response += ' No ritmo atual de contribuição mensal, você atingirá esta meta em aproximadamente $years anos e $months meses.';
-            } else if (years > 0) {
-              response += ' No ritmo atual, você atingirá esta meta em aproximadamente $years anos.';
-            } else {
-              response += ' No ritmo atual, você atingirá esta meta em aproximadamente $months meses.';
-            }
+            // Guardando o valor mensal necessário até o prazo.
+            response +=
+                ' Guardando ${brl.format(monthlySavingTarget)} por mês, você atinge esta meta em ${formatMonthsDuration(monthsRemaining)}.';
           }
         } else {
           response += ' Você não definiu contribuições mensais para esta meta.';
@@ -563,7 +558,7 @@ class _AIAssistantScreenState extends State<AIAssistantScreen> {
       bool isAboutRiskTolerance = lowerMsg.contains('risco');
       
       final balance = transactionModel.balance;
-      final savingsRate = healthData['savingsRate'] as double;
+      final savingsRate = (healthData['savingsRate'] as num).toDouble();
       
       if (isAboutEmergencyFund) {
         response = 'Uma reserva de emergência é fundamental para sua segurança financeira. ';
@@ -656,8 +651,8 @@ class _AIAssistantScreenState extends State<AIAssistantScreen> {
              lowerMsg.contains('como melhorar')) {
       
       final healthScore = healthData['score'] as int;
-      final expenseToIncomeRatio = healthData['expenseToIncomeRatio'] as double;
-      final savingsRate = healthData['savingsRate'] as double;
+      final expenseToIncomeRatio = (healthData['expenseToIncomeRatio'] as num).toDouble();
+      final savingsRate = (healthData['savingsRate'] as num).toDouble();
       
       response = 'Com base na análise das suas finanças, eis algumas recomendações personalizadas:\n\n';
       
@@ -826,7 +821,7 @@ class _AIAssistantScreenState extends State<AIAssistantScreen> {
       'balanceStatus': balance > 0 ? "positivo" : (balance < 0 ? "negativo" : "zerado"),
       'savingsRate': savingsRate,
       'hasGoals': goalModel.goals.isNotEmpty,
-      'expenseToIncomeRatio': totalIncome > 0 ? totalExpenses / totalIncome : 0,
+      'expenseToIncomeRatio': totalIncome > 0 ? totalExpenses / totalIncome : 0.0,
     };
   }
 

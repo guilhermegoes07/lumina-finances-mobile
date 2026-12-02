@@ -38,17 +38,31 @@ class FinancialGoal {
   
   bool get isCompleted => currentAmount >= targetAmount;
   
-  int get daysLeft {
-    if (deadline == null) return -1;
-    final today = DateTime.now();
-    return deadline!.difference(today).inDays;
+  /// Dias até o prazo comparando só as datas (sem hora). Null = sem prazo.
+  int? daysLeftFrom(DateTime now) {
+    if (deadline == null) return null;
+    final d = DateTime(deadline!.year, deadline!.month, deadline!.day);
+    final hoje = DateTime(now.year, now.month, now.day);
+    return d.difference(hoje).inDays;
   }
-  
+
+  int? get daysLeft => daysLeftFrom(DateTime.now());
+
   String get daysLeftText {
-    if (deadline == null) return 'Sem prazo';
-    if (daysLeft < 0) return 'Prazo expirado';
-    if (daysLeft == 0) return 'Último dia';
-    return '$daysLeft dias restantes';
+    final dias = daysLeft;
+    if (dias == null) return 'Sem prazo';
+    if (dias < 0) return 'Prazo expirado';
+    if (dias == 0) return 'Último dia';
+    if (dias == 1) return '1 dia restante';
+    return '$dias dias restantes';
+  }
+
+  /// Quanto de [amount] cabe na meta sem passar do alvo.
+  double cappedContribution(double amount) {
+    if (amount <= 0) return 0;
+    final falta = remainingAmount;
+    if (falta <= 0) return 0;
+    return amount > falta ? falta : amount;
   }
   
   // Calcular quanto ainda falta para atingir o objetivo
@@ -67,14 +81,13 @@ class FinancialGoal {
   double getMonthlySavingTarget() {
     if (deadline == null || isCompleted) return 0.0;
     
-    final today = DateTime.now();
-    final difference = deadline!.difference(today);
-    
+    final dias = daysLeft ?? 0;
+
     // Se o prazo já passou ou é hoje, retorna o valor restante
-    if (difference.inDays <= 0) return remainingAmount;
-    
+    if (dias <= 0) return remainingAmount;
+
     // Calcula quantos meses faltam (aproximadamente)
-    final monthsLeft = difference.inDays / 30.0;
+    final monthsLeft = dias / 30.0;
     
     // Retorna quanto precisa economizar por mês
     return remainingAmount / monthsLeft;
@@ -83,7 +96,7 @@ class FinancialGoal {
   double get dailySavingNeeded {
     if (isCompleted || deadline == null) return 0;
     
-    final days = daysLeft;
+    final days = daysLeft ?? 0;
     if (days <= 0) return remainingAmount;
     
     return remainingAmount / days;
@@ -116,7 +129,7 @@ class FinancialGoal {
       return 'Defina uma data limite para "$name" para receber dicas personalizadas.';
     }
     
-    if (daysLeft <= 0) {
+    if ((daysLeft ?? 0) <= 0) {
       return 'O prazo para "$name" foi atingido. Considere ajustar a data ou aumentar suas contribuições.';
     }
     
@@ -253,13 +266,16 @@ class FinancialGoalModel extends ChangeNotifier {
     }
   }
 
-  Future<void> addContribution(String goalId, double amount) async {
+  /// Soma a contribuição sem passar do alvo e retorna o valor aplicado.
+  Future<double> addContribution(String goalId, double amount) async {
     final index = _goals.indexWhere((g) => g.id == goalId);
-    if (index != -1) {
-      final updated = _goals[index].copyWith(
-        currentAmount: _goals[index].currentAmount + amount,
-      );
-      await updateGoal(updated);
-    }
+    if (index == -1) return 0;
+    final aplicado = _goals[index].cappedContribution(amount);
+    if (aplicado <= 0) return 0;
+    final updated = _goals[index].copyWith(
+      currentAmount: _goals[index].currentAmount + aplicado,
+    );
+    await updateGoal(updated);
+    return aplicado;
   }
 } 

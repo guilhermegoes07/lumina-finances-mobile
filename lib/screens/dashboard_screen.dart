@@ -693,10 +693,12 @@ class _DashboardScreenState extends State<DashboardScreen>
                 style: const TextStyle(fontWeight: FontWeight.bold),
               ),
               Text(
-                daysLeft > 0 ? '$daysLeft dias restantes' : 'Prazo atingido',
+                goal.daysLeftText,
                 style: TextStyle(
                   fontSize: 14,
-                  color: daysLeft > 0 ? mutedTextColor : Colors.red,
+                  color: (daysLeft == null || daysLeft > 0)
+                      ? mutedTextColor
+                      : Colors.red,
                 ),
               ),
             ],
@@ -902,19 +904,11 @@ class _DashboardScreenState extends State<DashboardScreen>
       ..sort(
           (a, b) => (a['date'] as DateTime).compareTo(b['date'] as DateTime));
 
-    // Encontrar os valores mínimo e máximo para ajustar a escala do gráfico
-    double minY = 0;
-    double maxY = 0;
-
-    for (var item in sortedData) {
-      final value = item['value'] as double;
-      if (value < minY) minY = value;
-      if (value > maxY) maxY = value;
-    }
-
-    // Adicionar uma margem de 10% para visualização melhor
-    minY = minY * 1.1;
-    maxY = maxY * 1.1;
+    // Escala do eixo Y (inclui o zero, com margem e faixa nunca nula).
+    final bounds =
+        chartBounds(sortedData.map((item) => item['value'] as double));
+    final minY = bounds.minY;
+    final maxY = bounds.maxY;
 
     // Detectar se estamos no modo escuro
     final isDarkMode = Theme.of(context).brightness == Brightness.dark;
@@ -940,7 +934,7 @@ class _DashboardScreenState extends State<DashboardScreen>
         gridData: FlGridData(
           show: true,
           drawVerticalLine: false,
-          horizontalInterval: maxY / 5,
+          horizontalInterval: bounds.interval,
           getDrawingHorizontalLine: (value) {
             return FlLine(
               color: gridColor,
@@ -1050,7 +1044,7 @@ class _DashboardScreenState extends State<DashboardScreen>
         ),
         minX: 0,
         maxX: sortedData.length - 1.0,
-        minY: minY < 0 ? minY : 0, // Permitir valores negativos
+        minY: minY,
         maxY: maxY,
         backgroundColor: isDarkMode
             ? Colors.grey[900]
