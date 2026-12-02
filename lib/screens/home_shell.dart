@@ -58,12 +58,13 @@ class HomeShellState extends State<HomeShell> {
     });
   }
 
-  static const _items = <(IconData, IconData, String)>[
-    (Icons.home_outlined, Icons.home, 'Início'),
-    (Icons.trending_up_outlined, Icons.trending_up, 'Investimentos'),
-    (Icons.add_circle_outline, Icons.add_circle, 'Adicionar'),
-    (Icons.insert_chart_outlined, Icons.insert_chart, 'Relatórios'),
-    (Icons.settings_outlined, Icons.settings, 'Configurações'),
+  // (ícone, ícone selecionado, rótulo completo, rótulo curto da barra inferior)
+  static const _items = <(IconData, IconData, String, String)>[
+    (Icons.home_outlined, Icons.home, 'Início', 'Início'),
+    (Icons.trending_up_outlined, Icons.trending_up, 'Investimentos', 'Investir'),
+    (Icons.add_circle_outline, Icons.add_circle, 'Adicionar', 'Adicionar'),
+    (Icons.insert_chart_outlined, Icons.insert_chart, 'Relatórios', 'Relatórios'),
+    (Icons.settings_outlined, Icons.settings, 'Configurações', 'Ajustes'),
   ];
 
   @override
@@ -95,7 +96,7 @@ class HomeShellState extends State<HomeShell> {
                     : NavigationRailLabelType.all,
                 onDestinationSelected: _onDestination,
                 destinations: [
-                  for (final (icon, selected, label) in _items)
+                  for (final (icon, selected, label, _) in _items)
                     NavigationRailDestination(
                       icon: Icon(icon),
                       selectedIcon: Icon(selected),
@@ -118,11 +119,11 @@ class HomeShellState extends State<HomeShell> {
         onDestinationSelected: _onDestination,
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         destinations: [
-          for (final (icon, selected, label) in _items)
+          for (final (icon, selected, label, short) in _items)
             NavigationDestination(
               icon: Icon(icon),
               selectedIcon: Icon(selected),
-              label: label,
+              label: short,
               tooltip: label,
             ),
         ],

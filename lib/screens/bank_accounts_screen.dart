@@ -6,6 +6,7 @@ import 'dart:convert';
 import '../services/auth_service.dart';
 import '../widgets/responsive.dart';
 import '../utils/money.dart';
+import '../widgets/keyboard_aware_sheet.dart';
 
 class BankAccountsScreen extends StatefulWidget {
   const BankAccountsScreen({Key? key}) : super(key: key);
@@ -158,10 +159,12 @@ class _BankAccountsScreenState extends State<BankAccountsScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      builder: (context) => StatefulBuilder(
+      useSafeArea: true,
+      builder: (context) => KeyboardAwareSheet(
+        child: StatefulBuilder(
         builder: (context, setModalState) => Padding(
           padding: EdgeInsets.only(
-            bottom: MediaQuery.of(context).viewInsets.bottom + 8,
+            bottom: 16,
             left: 16,
             right: 16,
             top: 16,
@@ -335,6 +338,7 @@ class _BankAccountsScreenState extends State<BankAccountsScreen> {
             ),
           ),
         ),
+      ),
       ),
     );
   }

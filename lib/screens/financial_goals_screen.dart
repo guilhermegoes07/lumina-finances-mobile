@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../models/transaction.dart';
 import '../widgets/responsive.dart';
 import '../utils/money.dart';
+import '../widgets/keyboard_aware_sheet.dart';
 
 class FinancialGoalsScreen extends StatefulWidget {
   const FinancialGoalsScreen({Key? key}) : super(key: key);
@@ -73,15 +74,16 @@ class _FinancialGoalsScreenState extends State<FinancialGoalsScreen> {
     _descriptionController.text = isEditing ? goal.description : '';
     _selectedDeadline = isEditing ? goal.deadline : null;
     
-    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
     
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      builder: (context) => StatefulBuilder(
+      useSafeArea: true,
+      builder: (context) => KeyboardAwareSheet(
+        child: StatefulBuilder(
         builder: (context, setModalState) => Padding(
           padding: EdgeInsets.only(
-            bottom: bottomInset + 8,
+            bottom: 16,
             left: 16,
             right: 16,
             top: 16,
@@ -258,6 +260,7 @@ class _FinancialGoalsScreenState extends State<FinancialGoalsScreen> {
             ),
           ),
         ),
+      ),
       ),
     );
   }

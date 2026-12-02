@@ -189,16 +189,28 @@ class _TransactionScreenState extends State<TransactionScreen> {
                 const Text('Pode ser o café de hoje. Leva 10 segundos.'),
                 const SizedBox(height: 16),
               ],
-              // Abas para tipo de transação
-              Row(
-                children: [
-                  Expanded(
-                    child: _buildTypeTab('Entrada', 'income'),
-                  ),
-                  Expanded(
-                    child: _buildTypeTab('Saída', 'expense'),
-                  ),
-                ],
+              // Tipo da transação. SegmentedButton usa as cores do
+              // colorScheme: antes a aba selecionada usava primaryColor, que
+              // no Material 3 escuro é igual ao fundo e sumia.
+              SizedBox(
+                width: double.infinity,
+                child: SegmentedButton<String>(
+                  segments: const [
+                    ButtonSegment(
+                      value: 'income',
+                      label: Text('Entrada'),
+                      icon: Icon(Icons.south_west),
+                    ),
+                    ButtonSegment(
+                      value: 'expense',
+                      label: Text('Saída'),
+                      icon: Icon(Icons.north_east),
+                    ),
+                  ],
+                  selected: {_transactionType},
+                  showSelectedIcon: false,
+                  onSelectionChanged: (sel) => _selectType(sel.first),
+                ),
               ),
               
               const SizedBox(height: 24),
@@ -561,12 +573,16 @@ class _TransactionScreenState extends State<TransactionScreen> {
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    backgroundColor: Theme.of(context).primaryColor,
+                    backgroundColor: Theme.of(context).colorScheme.primary,
+                    foregroundColor: Theme.of(context).colorScheme.onPrimary,
                   ),
                   child: _isLoading
-                      ? CircularProgressIndicator(
-                          valueColor: AlwaysStoppedAnimation<Color>(
-                            isDarkMode ? Colors.white : Colors.white,
+                      ? SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Theme.of(context).colorScheme.onPrimary,
                           ),
                         )
                       : Text(
@@ -575,10 +591,7 @@ class _TransactionScreenState extends State<TransactionScreen> {
                               : (widget.transaction?.id != null
                                   ? 'Salvar alterações'
                                   : 'Adicionar Transação'),
-                          style: const TextStyle(
-                            fontSize: 16,
-                            color: Colors.white,
-                          ),
+                          style: const TextStyle(fontSize: 16),
                         ),
                 ),
               ),
@@ -589,57 +602,15 @@ class _TransactionScreenState extends State<TransactionScreen> {
     );
   }
 
-  Widget _buildTypeTab(String label, String type) {
-    final isSelected = _transactionType == type;
-    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
-    
-    // Cores adaptativas para o modo claro/escuro
-    final selectedColor = Theme.of(context).primaryColor;
-    final unselectedColor = isDarkMode ? Colors.white : Colors.black87;
-    final disabledColor = isDarkMode ? Colors.grey[600] : Colors.grey[400];
-    
-    // Definir plano de fundo para melhorar contraste
-    final selectedBackground = isDarkMode ? selectedColor.withOpacity(0.2) : Colors.transparent;
-    
-    return GestureDetector(
-      onTap: () {
-        if (type != 'goal') { // 'goal' está desabilitado por enquanto
-          setState(() {
-            _transactionType = type;
-            
-            // Atualizar categoria se necessário
-            if (type == 'expense' && _expenseCategories.isNotEmpty) {
-              _selectedCategory = _expenseCategories.first;
-            } else if (type == 'income' && _incomeCategories.isNotEmpty) {
-              _selectedCategory = _incomeCategories.first;
-            }
-          });
-        }
-      },
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        decoration: BoxDecoration(
-          color: isSelected ? selectedBackground : Colors.transparent,
-          border: Border(
-            bottom: BorderSide(
-              color: isSelected ? selectedColor : Colors.transparent,
-              width: 2,
-            ),
-          ),
-        ),
-        child: Center(
-          child: Text(
-            label,
-            style: TextStyle(
-              fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-              fontSize: 15,
-              color: type == 'goal' 
-                  ? disabledColor 
-                  : (isSelected ? selectedColor : unselectedColor),
-            ),
-          ),
-        ),
-      ),
-    );
+  void _selectType(String type) {
+    setState(() {
+      _transactionType = type;
+      // Atualizar categoria para a primeira do novo tipo
+      if (type == 'expense' && _expenseCategories.isNotEmpty) {
+        _selectedCategory = _expenseCategories.first;
+      } else if (type == 'income' && _incomeCategories.isNotEmpty) {
+        _selectedCategory = _incomeCategories.first;
+      }
+    });
   }
 } 

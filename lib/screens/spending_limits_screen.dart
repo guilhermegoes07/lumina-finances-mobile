@@ -7,6 +7,7 @@ import '../utils/money.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../models/transaction.dart';
+import '../widgets/keyboard_aware_sheet.dart';
 
 class SpendingLimit {
   final String category;
@@ -133,9 +134,11 @@ class _SpendingLimitsScreenState extends State<SpendingLimitsScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      builder: (context) => Padding(
+      useSafeArea: true,
+      builder: (context) => KeyboardAwareSheet(
+        child: Padding(
         padding: EdgeInsets.only(
-          bottom: MediaQuery.of(context).viewInsets.bottom,
+          bottom: 16,
           left: 16,
           right: 16,
           top: 16,
@@ -237,6 +240,7 @@ class _SpendingLimitsScreenState extends State<SpendingLimitsScreen> {
           ),
         ),
       ),
+      ),
     );
   }
 
@@ -248,9 +252,11 @@ class _SpendingLimitsScreenState extends State<SpendingLimitsScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      builder: (context) => Padding(
+      useSafeArea: true,
+      builder: (context) => KeyboardAwareSheet(
+        child: Padding(
         padding: EdgeInsets.only(
-          bottom: MediaQuery.of(context).viewInsets.bottom,
+          bottom: 16,
           left: 16,
           right: 16,
           top: 16,
@@ -403,6 +409,7 @@ class _SpendingLimitsScreenState extends State<SpendingLimitsScreen> {
             ],
           ),
         ),
+      ),
       ),
     );
   }
