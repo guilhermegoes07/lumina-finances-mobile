@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import '../security/user_data_repository.dart';
 import 'dart:convert';
-import '../services/auth_service.dart';
 import '../widgets/responsive.dart';
 import '../utils/money.dart';
 import 'package:intl/intl.dart';
@@ -57,11 +56,8 @@ class _SpendingLimitsScreenState extends State<SpendingLimitsScreen> {
   final _amountController = TextEditingController();
   bool _isLoading = true;
 
-  Future<String?> _getUserKey() async {
-    final user = await AuthService.getCurrentUser();
-    if (user == null || user['email'] == null) return null;
-    return 'spendingLimits_${user['email']}';
-  }
+  Future<String?> _getUserKey() =>
+      UserDataRepository.instance.userKey('spendingLimits');
 
   @override
   void initState() {
@@ -89,13 +85,13 @@ class _SpendingLimitsScreenState extends State<SpendingLimitsScreen> {
         });
         return;
       }
-      final prefs = await SharedPreferences.getInstance();
-      final limitsJson = prefs.getStringList(key) ?? [];
+      final limitsJson =
+          await UserDataRepository.instance.readList(key) ?? [];
       _limits = limitsJson.map((json) => SpendingLimit.fromJson(jsonDecode(json))).toList();
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Erro ao carregar limites: $e'),
+          content: Text('Não foi possível carregar os limites.'),
           backgroundColor: Colors.red,
         ),
       );
@@ -113,16 +109,15 @@ class _SpendingLimitsScreenState extends State<SpendingLimitsScreen> {
     try {
       final key = await _getUserKey();
       if (key == null) return;
-      final prefs = await SharedPreferences.getInstance();
       final limitsJson = _limits
           .map((limit) => jsonEncode(limit.toJson()))
           .toList();
-      await prefs.setStringList(key, limitsJson);
+      await UserDataRepository.instance.writeList(key, limitsJson);
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Erro ao salvar limites: $e'),
+            content: Text('Não foi possível salvar os limites.'),
             backgroundColor: Colors.red,
           ),
         );

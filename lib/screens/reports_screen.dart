@@ -3,10 +3,11 @@ import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
-import 'package:permission_handler/permission_handler.dart';
 import 'package:share_plus/share_plus.dart';
 import '../models/transaction.dart';
 import '../services/export_import_service.dart';
+import '../security/app_lock_controller.dart';
+import '../security/security_service.dart';
 import '../widgets/responsive.dart';
 
 class ReportsScreen extends StatefulWidget {
@@ -47,326 +48,172 @@ class _ReportsScreenState extends State<ReportsScreen> {
     });
   }
 
-  Future<void> _exportTransactions() async {
-    try {
-      final transactionModel = Provider.of<TransactionModel>(context, listen: false);
-      final transactions = transactionModel.transactions;
-      
-      if (transactions.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Não há transações para exportar'),
-            backgroundColor: Colors.orange,
-          ),
-        );
-        return;
-      }
-
-      // Solicitar permissão de armazenamento no Android
-      if (Platform.isAndroid) {
-        // Verificar versão do Android
-        bool permissionGranted = false;
-        
-        // Tentar permissão de armazenamento padrão primeiro
-        PermissionStatus storageStatus = await Permission.storage.status;
-        
-        if (!storageStatus.isGranted) {
-          storageStatus = await Permission.storage.request();
-        }
-        
-        if (storageStatus.isGranted) {
-          permissionGranted = true;
-        } else if (storageStatus.isPermanentlyDenied) {
-          // Permissão negada permanentemente, mostrar dialog para abrir configurações
-          final shouldOpenSettings = await showDialog<bool>(
-            context: context,
-            builder: (BuildContext context) {
-              return AlertDialog(
-                title: const Text('Permissão Necessária'),
-                content: const Text(
-                  'Para exportar o extrato, é necessário permitir o acesso ao armazenamento.\n\n'
-                  'Deseja abrir as configurações do aplicativo?'
-                ),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.of(context).pop(false),
-                    child: const Text('Cancelar'),
-                  ),
-                  ElevatedButton(
-                    onPressed: () => Navigator.of(context).pop(true),
-                    child: const Text('Abrir Configurações'),
-                  ),
-                ],
-              );
-            },
-          );
-          
-          if (shouldOpenSettings == true) {
-            await openAppSettings();
-          }
-          return;
-        } else {
-          // Tentar permissão alternativa para Android 13+
-          PermissionStatus manageStatus = await Permission.manageExternalStorage.status;
-          
-          if (!manageStatus.isGranted) {
-            manageStatus = await Permission.manageExternalStorage.request();
-          }
-          
-          if (manageStatus.isGranted) {
-            permissionGranted = true;
-          }
-        }
-        
-        if (!permissionGranted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Permissão de armazenamento negada. Não é possível exportar o arquivo.'),
-              backgroundColor: Colors.red,
-              duration: Duration(seconds: 4),
-            ),
-          );
-          return;
-        }
-      }
-
-      // Mostrar indicador de carregamento
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Row(
-              children: [
-                SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                  ),
-                ),
-                SizedBox(width: 16),
-                Text('Exportando extrato...'),
-              ],
-            ),
-            duration: Duration(seconds: 2),
-          ),
-        );
-      }
-
-      final file = await ExportImportService.exportTransactions(
-        transactions: transactions,
+  /// Confere se há o que exportar e pede reautenticação (o arquivo
+  /// exportado sai do armazenamento cifrado).
+  Future<List<Transaction>?> _prepareExport() async {
+    final transactions =
+        Provider.of<TransactionModel>(context, listen: false).transactions;
+    if (transactions.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Não há transações para exportar'),
+          backgroundColor: Colors.orange,
+        ),
       );
-      
-      final fileName = file.path.split('/').last;
-      final folderName = Platform.isAndroid ? 'Downloads' : 'Documentos';
-      
-      if (mounted) {
-        ScaffoldMessenger.of(context).clearSnackBars();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  '✅ Extrato exportado com sucesso!',
-                  style: TextStyle(fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 4),
-                Text('Arquivo: $fileName'),
-                Text('Local: Pasta $folderName'),
-              ],
-            ),
-            backgroundColor: Colors.green,
-            duration: const Duration(seconds: 6),
-            action: SnackBarAction(
-              label: 'OK',
-              textColor: Colors.white,
-              onPressed: () {},
-            ),
-          ),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).clearSnackBars();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Erro ao exportar: $e'),
-            backgroundColor: Colors.red,
-            duration: const Duration(seconds: 5),
-          ),
-        );
-      }
+      return null;
+    }
+    final ok = await SecurityService.requireReauth(context,
+        title: 'Exportar extrato');
+    return ok ? transactions : null;
+  }
+
+  Future<void> _exportTransactions() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final transactions = await _prepareExport();
+    if (transactions == null) return;
+    try {
+      final path = await AppLockController.suspend(
+          () => ExportImportService.saveWithDialog(transactions));
+      if (path == null) return; // cancelado no diálogo do sistema
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text('Extrato salvo em: $path\n'
+              'O arquivo exportado não é criptografado.'),
+          backgroundColor: Colors.green,
+          duration: const Duration(seconds: 6),
+        ),
+      );
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('Não foi possível salvar o extrato.'),
+          backgroundColor: Colors.red,
+        ),
+      );
     }
   }
 
   Future<void> _exportAndShareTransactions() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final transactions = await _prepareExport();
+    if (transactions == null) return;
     try {
-      final transactionModel = Provider.of<TransactionModel>(context, listen: false);
-      final transactions = transactionModel.transactions;
-      
-      if (transactions.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Não há transações para exportar'),
-            backgroundColor: Colors.orange,
+      // Arquivo temporário apagado logo depois do compartilhamento.
+      await ExportImportService.withTempExport(
+        transactions,
+        use: (file) async {
+          final result = await AppLockController.suspend(
+            () => Share.shareXFiles(
+              [XFile(file.path)],
+              subject: 'Extrato Lumina Finances',
+              text: 'Extrato com ${transactions.length} transações exportado '
+                  'do Lumina Finances',
+            ),
+          );
+          if (result.status == ShareResultStatus.success) {
+            messenger.showSnackBar(
+              const SnackBar(
+                content: Text('Extrato compartilhado.'),
+                backgroundColor: Colors.green,
+              ),
+            );
+          }
+        },
+      );
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('Não foi possível compartilhar o extrato.'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
+
+  Future<void> _importTransactions() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final transactionModel =
+        Provider.of<TransactionModel>(context, listen: false);
+    try {
+      final picked = await AppLockController.suspend(
+        () => FilePicker.platform.pickFiles(
+          type: FileType.custom,
+          allowedExtensions: ['json'],
+        ),
+      );
+      final path = picked?.files.single.path;
+      if (picked == null || path == null) return;
+
+      final ImportResult parsed;
+      try {
+        parsed = await ExportImportService.importTransactions(File(path));
+      } on FormatException catch (e) {
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text('Arquivo inválido: ${e.message}.'),
+            backgroundColor: Colors.red,
           ),
         );
         return;
       }
 
-      // Mostrar indicador de carregamento
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Row(
+      final incomes = parsed.transactions.where((t) => t.type == 'income');
+      final expenses = parsed.transactions.where((t) => t.type == 'expense');
+      double sum(Iterable<Transaction> it) =>
+          it.fold(0.0, (a, t) => a + t.amount);
+      if (!mounted) return;
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (BuildContext context) {
+          return AlertDialog(
+            title: const Text('Confirmar Importação'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                  ),
-                ),
-                SizedBox(width: 16),
-                Text('Preparando extrato...'),
+                Text('Arquivo: ${picked.files.single.name}'),
+                const SizedBox(height: 8),
+                Text('Transações válidas: ${parsed.transactions.length}'),
+                Text('Entradas: ${incomes.length} '
+                    '(${_moneyFormat.format(sum(incomes))})'),
+                Text('Saídas: ${expenses.length} '
+                    '(${_moneyFormat.format(sum(expenses))})'),
+                if (parsed.skipped > 0)
+                  Text('${parsed.skipped} inválidas serão ignoradas'),
+                const SizedBox(height: 8),
+                const Text('Deseja importar essas transações?'),
               ],
             ),
-            duration: Duration(seconds: 2),
-          ),
-        );
-      }
-
-      // Exportar para um arquivo temporário (não precisa de permissões)
-      final file = await ExportImportService.exportTransactions(
-        transactions: transactions,
-      );
-      
-      // Compartilhar o arquivo usando o share nativo do sistema
-      final result = await Share.shareXFiles(
-        [XFile(file.path)],
-        subject: 'Extrato Lumina Finances',
-        text: 'Extrato com ${transactions.length} transações exportado do Lumina Finances',
-      );
-      
-      if (mounted) {
-        ScaffoldMessenger.of(context).clearSnackBars();
-        
-        if (result.status == ShareResultStatus.success) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('✅ Extrato compartilhado com sucesso!'),
-              backgroundColor: Colors.green,
-              duration: Duration(seconds: 3),
-            ),
-          );
-        } else if (result.status == ShareResultStatus.dismissed) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Compartilhamento cancelado'),
-              backgroundColor: Colors.orange,
-              duration: Duration(seconds: 2),
-            ),
-          );
-        }
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).clearSnackBars();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Erro ao exportar: $e'),
-            backgroundColor: Colors.red,
-            duration: const Duration(seconds: 5),
-          ),
-        );
-      }
-    }
-  }
-
-  Future<void> _importTransactions() async {
-    try {
-      FilePickerResult? result = await FilePicker.platform.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: ['json'],
-      );
-
-      if (result != null) {
-        final file = File(result.files.single.path!);
-        
-        // Validar arquivo
-        final isValid = await ExportImportService.validateImportFile(file);
-        if (!isValid) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Arquivo inválido. Selecione um arquivo de extrato válido do Lumina Finances.'),
-              backgroundColor: Colors.red,
-            ),
-          );
-          return;
-        }
-
-        // Obter estatísticas do arquivo
-        final stats = await ExportImportService.getImportStatistics(file);
-        
-        // Mostrar dialog de confirmação
-        final confirmed = await showDialog<bool>(
-          context: context,
-          builder: (BuildContext context) {
-            return AlertDialog(
-              title: const Text('Confirmar Importação'),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Arquivo: ${result.files.single.name}'),
-                  const SizedBox(height: 8),
-                  Text('Total de transações: ${stats['total_transactions']}'),
-                  Text('Entradas: ${stats['income_count']} (${_moneyFormat.format(stats['total_income'])})'),
-                  Text('Saídas: ${stats['expense_count']} (${_moneyFormat.format(stats['total_expense'])})'),
-                  const SizedBox(height: 8),
-                  const Text('Deseja importar essas transações?'),
-                ],
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(false),
+                child: const Text('Cancelar'),
               ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(context).pop(false),
-                  child: const Text('Cancelar'),
-                ),
-                ElevatedButton(
-                  onPressed: () => Navigator.of(context).pop(true),
-                  child: const Text('Importar'),
-                ),
-              ],
-            );
-          },
-        );
-
-        if (confirmed == true) {
-          // Importar transações
-          final transactionModel = Provider.of<TransactionModel>(context, listen: false);
-          final messenger = ScaffoldMessenger.of(context);
-          final result = await ExportImportService.importTransactions(file);
-          final added = await transactionModel.addTransactions(result.transactions);
-          final duplicated = result.transactions.length - added;
-
-          final partes = <String>['$added importadas'];
-          if (duplicated > 0) partes.add('$duplicated já existiam');
-          if (result.skipped > 0) partes.add('${result.skipped} inválidas ignoradas');
-          messenger.showSnackBar(
-            SnackBar(
-              content: Text(partes.join(' · ')),
-              backgroundColor: added > 0 ? Colors.green : Colors.orange,
-            ),
+              ElevatedButton(
+                onPressed: () => Navigator.of(context).pop(true),
+                child: const Text('Importar'),
+              ),
+            ],
           );
-        }
-      }
-    } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
+        },
+      );
+      if (confirmed != true) return;
+
+      final added = await transactionModel.addTransactions(parsed.transactions);
+      final duplicated = parsed.transactions.length - added;
+      final partes = <String>['$added importadas'];
+      if (duplicated > 0) partes.add('$duplicated já existiam');
+      if (parsed.skipped > 0) partes.add('${parsed.skipped} inválidas ignoradas');
+      messenger.showSnackBar(
         SnackBar(
-          content: Text('Erro ao importar: $e'),
+          content: Text(partes.join(' · ')),
+          backgroundColor: added > 0 ? Colors.green : Colors.orange,
+        ),
+      );
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('Não foi possível importar o extrato.'),
           backgroundColor: Colors.red,
         ),
       );
@@ -486,7 +333,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   ),
                   const SizedBox(height: 8),
                   const Text(
-                    'Salve na pasta Downloads, compartilhe via WhatsApp/Email ou importe de outro dispositivo.',
+                    'Salve uma cópia onde quiser, compartilhe ou importe de '
+                    'outro aparelho (o arquivo exportado não é criptografado).',
                     style: TextStyle(fontSize: 12, color: Colors.grey),
                   ),
                 ],

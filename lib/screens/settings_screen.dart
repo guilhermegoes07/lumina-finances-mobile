@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:lumina_finances/screens/advanced_settings_screen.dart';
 import 'package:provider/provider.dart';
 import '../models/app_settings.dart';
 import '../models/user_profile.dart';
@@ -12,9 +11,12 @@ import '../models/transaction.dart';
 import '../models/financial_goal.dart';
 import '../services/auth_service.dart';
 import '../services/pdf_service.dart';
-import '../services/biometric_auth_service.dart';
+import 'dart:io';
+import '../security/app_lock_controller.dart';
+import '../security/security_service.dart';
+import '../security/security_settings_screen.dart';
 import 'welcome_screen.dart';
-import 'dart:convert';
+import 'privacy_screen.dart';
 import 'package:printing/printing.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../widgets/responsive.dart';
@@ -66,7 +68,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Erro ao salvar dados do perfil: $e'),
+            content: const Text('Não foi possível salvar o perfil.'),
             backgroundColor: Colors.red,
           ),
         );
@@ -74,6 +76,82 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
   
+  /// Exportar Dados > PDF. Messenger capturado antes de qualquer await (o
+  /// fluxo antigo usava o context de um sheet já fechado e o snackbar
+  /// "Visualizar" nunca aparecia). O PDF é gerado no diretório temporário,
+  /// lido para a memória e apagado na hora.
+  Future<void> _exportPdf() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final transactionModel =
+        Provider.of<TransactionModel>(context, listen: false);
+    final goalModel = Provider.of<FinancialGoalModel>(context, listen: false);
+
+    final kind = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Escolha o tipo de relatório'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.receipt_long),
+              title: const Text('Transações'),
+              onTap: () => Navigator.pop(context, 'transactions'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.flag),
+              title: const Text('Metas Financeiras'),
+              onTap: () => Navigator.pop(context, 'goals'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (kind == null || !mounted) return;
+    if (!await SecurityService.requireReauth(context,
+        title: 'Exportar relatório')) {
+      return;
+    }
+
+    messenger.showSnackBar(const SnackBar(
+        content: Text('Gerando PDF...'), duration: Duration(seconds: 2)));
+    try {
+      final File file = kind == 'transactions'
+          ? await PdfService.generateTransactionsReport(
+              transactions: transactionModel.transactions,
+              balance: transactionModel.balance,
+              totalIncome: transactionModel.totalIncome,
+              totalExpenses: transactionModel.totalExpenses,
+            )
+          : await PdfService.generateGoalsReport(goals: goalModel.goals);
+      final name = file.uri.pathSegments.last;
+      final bytes = await file.readAsBytes();
+      await file.delete();
+
+      messenger.clearSnackBars();
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text('PDF gerado: $name'),
+          duration: const Duration(seconds: 8),
+          action: SnackBarAction(
+            label: 'Visualizar',
+            onPressed: () => AppLockController.suspend(
+              () => Printing.sharePdf(bytes: bytes, filename: name),
+            ),
+          ),
+        ),
+      );
+    } catch (_) {
+      messenger.clearSnackBars();
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('Não foi possível gerar o PDF.'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final appSettings = Provider.of<AppSettings>(context);
@@ -286,51 +364,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
             },
           ),
           
-          // Configurações Avançadas
-          ListTile(
-            leading: const Icon(Icons.settings),
-            title: const Text('Configurações Avançadas'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const AdvancedSettingsScreen(),
-                ),
-              );
-            },
-          ),
-          
           // Privacidade
           ListTile(
             leading: const Icon(Icons.lock_outline),
             title: const Text('Privacidade'),
+            subtitle: const Text('Política e exclusão da conta'),
             trailing: const Icon(Icons.chevron_right),
-            onTap: () {
-              showDialog(
-                context: context,
-                builder: (context) => AlertDialog(
-                  title: const Text('Política de Privacidade'),
-                  content: const SingleChildScrollView(
-                    child: Text(
-                      'O aplicativo Lumina Finances respeita sua privacidade e está comprometido em proteger seus dados pessoais. '
-                      'Todos os dados financeiros são armazenados localmente no seu dispositivo. '
-                      'Não compartilhamos nenhuma informação com terceiros sem seu consentimento explícito.\n\n'
-                      'Importante: nesta versão os dados ficam no armazenamento do aplicativo e ainda não são criptografados. '
-                      'Para proteger suas informações, mantenha o bloqueio de tela do aparelho ativado.\n\n'
-                      'Você pode exportar seus dados em "Relatórios" > "Gerenciar Extrato". '
-                      'A exclusão de conta pelo aplicativo ainda não está disponível.',
-                    ),
-                  ),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.pop(context),
-                      child: const Text('Entendi'),
-                    ),
-                  ],
-                ),
-              );
-            },
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const PrivacyScreen()),
+            ),
           ),
           
           // Ajuda e Suporte
@@ -368,7 +411,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           
                           try {
                             if (await canLaunchUrl(emailUri)) {
-                              await launchUrl(emailUri);
+                              await AppLockController.suspend(() => launchUrl(emailUri));
                             } else {
                               if (context.mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
@@ -383,7 +426,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             if (context.mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
-                                  content: Text('Erro ao abrir email: $e'),
+                                  content: const Text('Não foi possível abrir o e-mail.'),
                                   backgroundColor: Colors.red,
                                 ),
                               );
@@ -517,291 +560,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
             leading: const Icon(Icons.file_download_outlined),
             title: const Text('Exportar Dados'),
             subtitle: const Text('Gerar relatório em PDF'),
-            onTap: () {
-              showModalBottomSheet(
-                context: context,
-                builder: (context) => Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const ListTile(
-                      title: Text(
-                        'Exportar Dados',
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                    const Divider(),
-                    ListTile(
-                      leading: const Icon(Icons.picture_as_pdf_outlined),
-                      title: const Text('Exportar como PDF'),
-                      onTap: () async {
-                        Navigator.pop(context);
-                        
-                        // Mostrar indicador de progresso
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Gerando PDF...'),
-                            duration: Duration(seconds: 2),
-                          ),
-                        );
-                        
-                        try {
-                          final transactionModel = Provider.of<TransactionModel>(context, listen: false);
-                          final goalModel = Provider.of<FinancialGoalModel>(context, listen: false);
-                          
-                          // Opção de escolher entre transações ou metas
-                          final result = await showDialog<String>(
-                            context: context,
-                            builder: (context) => AlertDialog(
-                              title: const Text('Escolha o tipo de relatório'),
-                              content: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  ListTile(
-                                    leading: const Icon(Icons.receipt_long),
-                                    title: const Text('Transações'),
-                                    onTap: () => Navigator.pop(context, 'transactions'),
-                                  ),
-                                  ListTile(
-                                    leading: const Icon(Icons.flag),
-                                    title: const Text('Metas Financeiras'),
-                                    onTap: () => Navigator.pop(context, 'goals'),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          );
-                          
-                          if (result == null) return;
-                          
-                          if (result == 'transactions') {
-                            final file = await PdfService.generateTransactionsReport(
-                              transactions: transactionModel.transactions,
-                              balance: transactionModel.balance,
-                              totalIncome: transactionModel.totalIncome,
-                              totalExpenses: transactionModel.totalExpenses,
-                            );
-                            
-                            if (mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text('PDF gerado: ${file.path.split('/').last}'),
-                                  action: SnackBarAction(
-                                    label: 'Visualizar',
-                                    onPressed: () async {
-                                      await Printing.sharePdf(
-                                        bytes: await file.readAsBytes(),
-                                        filename: file.path.split('/').last,
-                                      );
-                                    },
-                                  ),
-                                ),
-                              );
-                            }
-                          } else if (result == 'goals') {
-                            final file = await PdfService.generateGoalsReport(
-                              goals: goalModel.goals,
-                            );
-                            
-                            if (mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text('PDF gerado: ${file.path.split('/').last}'),
-                                  action: SnackBarAction(
-                                    label: 'Visualizar',
-                                    onPressed: () async {
-                                      await Printing.sharePdf(
-                                        bytes: await file.readAsBytes(),
-                                        filename: file.path.split('/').last,
-                                      );
-                                    },
-                                  ),
-                                ),
-                              );
-                            }
-                          }
-                        } catch (e) {
-                          if (mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text('Erro ao gerar PDF: $e'),
-                                backgroundColor: Colors.red,
-                              ),
-                            );
-                          }
-                        }
-                      },
-                    ),
-                    const SizedBox(height: 16),
-                  ],
-                ),
-              );
-            },
+            onTap: _exportPdf,
           ),
           
           // Segurança
           ListTile(
             leading: const Icon(Icons.security),
             title: const Text('Segurança'),
-            subtitle: const Text('Proteção por senha e autenticação'),
-            onTap: () {
-              showModalBottomSheet(
-                context: context,
-                builder: (context) => StatefulBuilder(
-                  builder: (context, setState) {
-                    bool biometricEnabled = false;
-                    bool pinEnabled = false;
-                    
-                    return Padding(
-                      padding: const EdgeInsets.all(16.0),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Configurações de Segurança',
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-                          SwitchListTile(
-                            title: const Text('Autenticação Biométrica'),
-                            subtitle: const Text('Usar impressão digital ou Face ID para acessar o app'),
-                            value: biometricEnabled,
-                            onChanged: (value) async {
-                              if (value) {
-                                // Verificar se o dispositivo suporta biometria
-                                final canCheck = await BiometricAuthService.canCheckBiometrics();
-                                if (!canCheck) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                      content: Text('Seu dispositivo não suporta autenticação biométrica'),
-                                      backgroundColor: Colors.red,
-                                    ),
-                                  );
-                                  return;
-                                }
-                                
-                                // Tentar autenticar
-                                final authenticated = await BiometricAuthService.authenticate();
-                                if (authenticated) {
-                                  await BiometricAuthService.enableBiometric();
-                                  setState(() {
-                                    biometricEnabled = true;
-                                  });
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                      content: Text('Autenticação biométrica ativada com sucesso!'),
-                                      backgroundColor: Colors.green,
-                                    ),
-                                  );
-                                } else {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                      content: Text('Falha na autenticação biométrica'),
-                                      backgroundColor: Colors.red,
-                                    ),
-                                  );
-                                }
-                              } else {
-                                await BiometricAuthService.disableBiometric();
-                                setState(() {
-                                  biometricEnabled = false;
-                                });
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text('Autenticação biométrica desativada'),
-                                  ),
-                                );
-                              }
-                            },
-                          ),
-                          SwitchListTile(
-                            title: const Text('Código PIN'),
-                            subtitle: const Text('Usar um código de 4 dígitos para acessar o app'),
-                            value: pinEnabled,
-                            onChanged: (value) async {
-                              if (value) {
-                                Navigator.pop(context);
-                                // Mostrar diálogo para configurar PIN
-                                final pin = await _showPinDialog(context, 'Configurar PIN', 'Digite um PIN de 4 dígitos');
-                                if (pin != null && pin.length == 4) {
-                                  // Confirmar PIN
-                                  final confirmPin = await _showPinDialog(context, 'Confirmar PIN', 'Digite o PIN novamente');
-                                  if (confirmPin == pin) {
-                                    await PinAuthService.setPin(pin);
-                                    setState(() {
-                                      pinEnabled = true;
-                                    });
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(
-                                        content: Text('PIN configurado com sucesso!'),
-                                        backgroundColor: Colors.green,
-                                      ),
-                                    );
-                                  } else {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(
-                                        content: Text('Os PINs não coincidem'),
-                                        backgroundColor: Colors.red,
-                                      ),
-                                    );
-                                  }
-                                }
-                              } else {
-                                Navigator.pop(context);
-                                // Verificar PIN antes de desativar
-                                final pin = await _showPinDialog(context, 'Desativar PIN', 'Digite seu PIN atual');
-                                if (pin != null) {
-                                  final verified = await PinAuthService.verifyPin(pin);
-                                  if (verified) {
-                                    await PinAuthService.removePin();
-                                    setState(() {
-                                      pinEnabled = false;
-                                    });
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(
-                                        content: Text('PIN removido com sucesso'),
-                                      ),
-                                    );
-                                  } else {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(
-                                        content: Text('PIN incorreto'),
-                                        backgroundColor: Colors.red,
-                                      ),
-                                    );
-                                  }
-                                }
-                              }
-                            },
-                          ),
-                          const SizedBox(height: 16),
-                          ElevatedButton(
-                            onPressed: () {
-                              Navigator.pop(context);
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('Configurações salvas'),
-                                ),
-                              );
-                            },
-                            style: ElevatedButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(vertical: 12),
-                              minimumSize: const Size(double.infinity, 0),
-                            ),
-                            child: const Text('Salvar Configurações'),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                ),
-              );
-            },
+            subtitle: const Text('PIN, biometria e bloqueio do app'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                  builder: (_) => const SecuritySettingsScreen()),
+            ),
           ),
           
           const Divider(),
@@ -831,7 +603,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     );
                 } catch (e) {
                   messenger.showSnackBar(
-                    SnackBar(content: Text('Erro ao sair: $e')),
+                    const SnackBar(content: Text('Não foi possível sair. Tente novamente.')),
                   );
                 }
               },
@@ -860,53 +632,4 @@ class _SettingsScreenState extends State<SettingsScreen> {
       )),
     );
   }
-
-  Future<String?> _showPinDialog(BuildContext context, String title, String message) async {
-    final TextEditingController pinController = TextEditingController();
-    
-    return showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(title),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(message),
-            const SizedBox(height: 16),
-            TextField(
-              controller: pinController,
-              keyboardType: TextInputType.number,
-              obscureText: true,
-              maxLength: 4,
-              decoration: const InputDecoration(
-                hintText: '****',
-                border: OutlineInputBorder(),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancelar'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              if (pinController.text.length == 4) {
-                Navigator.pop(context, pinController.text);
-              } else {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('O PIN deve ter 4 dígitos'),
-                    backgroundColor: Colors.red,
-                  ),
-                );
-              }
-            },
-            child: const Text('Confirmar'),
-          ),
-        ],
-      ),
-    );
-  }
-} 
+}

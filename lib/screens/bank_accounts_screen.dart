@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../models/bank_account.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import '../security/user_data_repository.dart';
 import 'dart:convert';
-import '../services/auth_service.dart';
 import '../widgets/responsive.dart';
 import '../utils/money.dart';
 import '../widgets/keyboard_aware_sheet.dart';
@@ -48,11 +47,8 @@ class _BankAccountsScreenState extends State<BankAccountsScreen> {
     super.dispose();
   }
   
-  Future<String?> _getUserKey() async {
-    final user = await AuthService.getCurrentUser();
-    if (user == null || user['email'] == null) return null;
-    return 'bankAccounts_${user['email']}';
-  }
+  Future<String?> _getUserKey() =>
+      UserDataRepository.instance.userKey('bankAccounts');
   
   Future<void> _loadAccounts() async {
     setState(() {
@@ -68,8 +64,8 @@ class _BankAccountsScreenState extends State<BankAccountsScreen> {
         });
         return;
       }
-      final prefs = await SharedPreferences.getInstance();
-      final accountsJson = prefs.getStringList(key) ?? [];
+      final accountsJson =
+          await UserDataRepository.instance.readList(key) ?? [];
       
       if (accountsJson.isEmpty) {
         // Adicionar algumas contas de exemplo na primeira execução
@@ -107,7 +103,7 @@ class _BankAccountsScreenState extends State<BankAccountsScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Erro ao carregar contas: $e'),
+            content: Text('Não foi possível carregar as contas.'),
             backgroundColor: Colors.red,
           ),
         );
@@ -125,17 +121,16 @@ class _BankAccountsScreenState extends State<BankAccountsScreen> {
     try {
       final key = await _getUserKey();
       if (key == null) return;
-      final prefs = await SharedPreferences.getInstance();
       final accountsJson = _accounts.map((account) => 
         jsonEncode(account.toJson())
       ).toList();
       
-      await prefs.setStringList(key, accountsJson);
+      await UserDataRepository.instance.writeList(key, accountsJson);
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Erro ao salvar contas: $e'),
+            content: Text('Não foi possível salvar as contas.'),
             backgroundColor: Colors.red,
           ),
         );

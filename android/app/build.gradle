@@ -55,6 +55,10 @@ android {
         release {
             // TODO: Add your own signing config for the release build.
             // Signing with the debug keys for now, so `flutter run --release` works.
+            // SEGURANÇA (N10): a chave debug é pública/descartável — qualquer
+            // um pode assinar um APK "atualização" deste app. Antes de
+            // distribuir fora do ambiente de teste, criar um keystore de
+            // release (fora do repositório) e apontar um signingConfig para ele.
             signingConfig signingConfigs.debug
         }
     }

@@ -1,9 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
-import '../services/database_service.dart';
-import 'package:sqflite/sqflite.dart';
 import '../services/auth_service.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import '../security/secure_store.dart';
+import '../security/user_data_repository.dart';
 import 'dart:convert';
 import 'package:provider/provider.dart';
 import 'package:flutter/material.dart';
@@ -98,76 +97,67 @@ class TransactionModel extends ChangeNotifier {
     model.notifyListeners();
   }
 
-  Future<String?> _getUserKey() async {
-    final user = await AuthService.getCurrentUser();
-    if (user == null || user['email'] == null) return null;
-    return 'transactions_${user['email']}';
+  static const _storeName = 'transactions';
+  UserDataRepository get _repo => UserDataRepository.instance;
+
+  Future<List<String>> _readRaw(String key) async {
+    try {
+      return await _repo.readList(key) ?? [];
+    } on SecureStoreException {
+      return [];
+    }
   }
 
+  static Transaction _withId(Transaction t, int id) => Transaction(
+        id: id,
+        title: t.title,
+        amount: t.amount,
+        date: t.date,
+        category: t.category,
+        type: t.type,
+        isRecurring: t.isRecurring,
+        recurrenceFrequency: t.recurrenceFrequency,
+        description: t.description,
+      );
+
+  /// Garante que toda transação gravada tenha id (dados de versões antigas).
   Future<void> migrateTransactionsAddIds() async {
-    final key = await _getUserKey();
+    final key = await _repo.userKey(_storeName);
     if (key == null) return;
-    final prefs = await SharedPreferences.getInstance();
-    final jsonList = prefs.getStringList(key) ?? [];
-    bool changed = false;
-    int nextId = 1;
-    // Descobrir o maior id já usado
-    final List<Transaction> loaded = jsonList.map((json) => Transaction.fromMap(jsonDecode(json))).toList();
-    final ids = loaded.where((t) => t.id != null).map((t) => t.id!).toList();
-    if (ids.isNotEmpty) {
-      nextId = ids.reduce((a, b) => a > b ? a : b) + 1;
-    }
-    final List<String> newJsonList = [];
-    for (var t in loaded) {
-      if (t.id == null) {
-        final tWithId = Transaction(
-          id: nextId,
-          title: t.title,
-          amount: t.amount,
-          date: t.date,
-          category: t.category,
-          type: t.type,
-          isRecurring: t.isRecurring,
-          recurrenceFrequency: t.recurrenceFrequency,
-          description: t.description,
-        );
-        newJsonList.add(jsonEncode(tWithId.toMap()));
-        nextId++;
-        changed = true;
-      } else {
-        newJsonList.add(jsonEncode(t.toMap()));
-      }
-    }
-    if (changed) {
-      await prefs.setStringList(key, newJsonList);
-    }
+    final loaded =
+        (await _readRaw(key)).map((j) => Transaction.fromMap(jsonDecode(j))).toList();
+    if (loaded.every((t) => t.id != null)) return;
+    var nextId = loaded
+            .map((t) => t.id ?? 0)
+            .fold<int>(0, (a, b) => a > b ? a : b) +
+        1;
+    final fixed = [
+      for (final t in loaded) t.id == null ? _withId(t, nextId++) : t,
+    ];
+    await _repo.writeList(key, fixed.map((t) => jsonEncode(t.toMap())).toList());
   }
 
   Future<void> loadTransactions() async {
-    final key = await _getUserKey();
-    if (key == null) {
-      _transactions = [];
-      notifyListeners();
-      return;
+    // Se a sessão mudar (logout/login) durante a leitura, o resultado é de
+    // outro usuário e é descartado.
+    final epoch = AuthService.sessionEpoch.value;
+    final key = await _repo.userKey(_storeName);
+    List<Transaction> loaded = [];
+    if (key != null) {
+      await migrateTransactionsAddIds();
+      loaded = (await _readRaw(key))
+          .map((j) => Transaction.fromMap(jsonDecode(j)))
+          .toList();
     }
-    final prefs = await SharedPreferences.getInstance();
-    final jsonList = prefs.getStringList(key) ?? [];
-    _transactions = jsonList.map((json) => Transaction.fromMap(jsonDecode(json))).toList();
-    // MIGRAÇÃO: garantir que todas as transações tenham id
-    await migrateTransactionsAddIds();
-    // Recarregar se houve migração
-    final jsonList2 = prefs.getStringList(key) ?? [];
-    if (jsonList2.length != jsonList.length || jsonList2.toString() != jsonList.toString()) {
-      _transactions = jsonList2.map((json) => Transaction.fromMap(jsonDecode(json))).toList();
-    }
+    if (AuthService.sessionEpoch.value != epoch) return;
+    _transactions = loaded;
     notifyListeners();
   }
 
   Future<void> addTransaction(Transaction transaction) async {
-    final key = await _getUserKey();
+    final key = await _repo.userKey(_storeName);
     if (key == null) return;
-    final prefs = await SharedPreferences.getInstance();
-    final jsonList = prefs.getStringList(key) ?? [];
+    final jsonList = await _readRaw(key);
 
     // Gerar id incremental
     int newId = 1;
@@ -177,22 +167,11 @@ class TransactionModel extends ChangeNotifier {
         newId = ids.reduce((a, b) => a > b ? a : b) + 1;
       }
     }
-    final transactionWithId = transaction.id == null
-        ? Transaction(
-            id: newId,
-            title: transaction.title,
-            amount: transaction.amount,
-            date: transaction.date,
-            category: transaction.category,
-            type: transaction.type,
-            isRecurring: transaction.isRecurring,
-            recurrenceFrequency: transaction.recurrenceFrequency,
-            description: transaction.description,
-          )
-        : transaction;
+    final transactionWithId =
+        transaction.id == null ? _withId(transaction, newId) : transaction;
 
     jsonList.add(jsonEncode(transactionWithId.toMap()));
-    await prefs.setStringList(key, jsonList);
+    await _repo.writeList(key, jsonList);
     await loadTransactions();
   }
 
@@ -209,10 +188,9 @@ class TransactionModel extends ChangeNotifier {
   /// Adiciona várias transações numa única gravação, ignorando as que já
   /// existem (mesma assinatura). Retorna quantas foram efetivamente adicionadas.
   Future<int> addTransactions(List<Transaction> items) async {
-    final key = await _getUserKey();
+    final key = await _repo.userKey(_storeName);
     if (key == null) return 0;
-    final prefs = await SharedPreferences.getInstance();
-    final jsonList = prefs.getStringList(key) ?? [];
+    final jsonList = await _readRaw(key);
 
     final existing = _transactions.map(_signature).toSet();
     var nextId = _transactions
@@ -223,48 +201,38 @@ class TransactionModel extends ChangeNotifier {
     for (final t in items) {
       final sig = _signature(t);
       if (!existing.add(sig)) continue;
-      jsonList.add(jsonEncode(Transaction(
-        id: nextId++,
-        title: t.title,
-        amount: t.amount,
-        date: t.date,
-        category: t.category,
-        type: t.type,
-        isRecurring: t.isRecurring,
-        recurrenceFrequency: t.recurrenceFrequency,
-        description: t.description,
-      ).toMap()));
+      jsonList.add(jsonEncode(_withId(t, nextId++).toMap()));
       added++;
     }
     if (added > 0) {
-      await prefs.setStringList(key, jsonList);
+      await _repo.writeList(key, jsonList);
       await loadTransactions();
     }
     return added;
   }
 
   Future<void> updateTransaction(Transaction transaction) async {
-    final key = await _getUserKey();
+    final key = await _repo.userKey(_storeName);
     if (key == null) return;
-    final prefs = await SharedPreferences.getInstance();
-    final jsonList = prefs.getStringList(key) ?? [];
-    final index = _transactions.indexWhere((t) => t.id == transaction.id);
+    final jsonList = await _readRaw(key);
+    final index = jsonList
+        .indexWhere((j) => Transaction.fromMap(jsonDecode(j)).id == transaction.id);
     if (index != -1) {
       jsonList[index] = jsonEncode(transaction.toMap());
-      await prefs.setStringList(key, jsonList);
+      await _repo.writeList(key, jsonList);
       await loadTransactions();
     }
   }
 
   Future<void> deleteTransaction(int id) async {
-    final key = await _getUserKey();
+    final key = await _repo.userKey(_storeName);
     if (key == null) return;
-    final prefs = await SharedPreferences.getInstance();
-    final jsonList = prefs.getStringList(key) ?? [];
-    final index = _transactions.indexWhere((t) => t.id == id);
+    final jsonList = await _readRaw(key);
+    final index =
+        jsonList.indexWhere((j) => Transaction.fromMap(jsonDecode(j)).id == id);
     if (index != -1) {
       jsonList.removeAt(index);
-      await prefs.setStringList(key, jsonList);
+      await _repo.writeList(key, jsonList);
       await loadTransactions();
     }
   }

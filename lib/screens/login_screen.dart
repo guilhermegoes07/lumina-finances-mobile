@@ -1,10 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'home_shell.dart';
 import '../models/user_profile.dart';
-import 'dart:convert';
-import 'package:crypto/crypto.dart';
+import '../security/privacy_policy.dart';
 import '../services/auth_service.dart';
 import '../widgets/responsive.dart';
 
@@ -23,6 +21,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _isLoading = false;
+  bool _consent = false;
 
   @override
   void dispose() {
@@ -30,12 +29,6 @@ class _LoginScreenState extends State<LoginScreen> {
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
-  }
-
-  String _hashPassword(String password) {
-    final bytes = utf8.encode(password);
-    final digest = sha256.convert(bytes);
-    return digest.toString();
   }
 
   Future<void> _saveUserData() async {
@@ -50,9 +43,25 @@ class _LoginScreenState extends State<LoginScreen> {
         name: _nameController.text,
         email: _emailController.text,
         password: _passwordController.text,
+        acceptedPolicyVersion: kPrivacyPolicyVersion,
       );
       if (!success) {
-        throw Exception('Já existe uma conta com este e-mail');
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: const Text(
+                  'Já existe uma conta com este e-mail. Quer entrar?'),
+              action: SnackBarAction(
+                label: 'Entrar',
+                onPressed: () => Navigator.of(context).pushReplacement(
+                  MaterialPageRoute(
+                      builder: (_) => const LoginScreen(isLogin: true)),
+                ),
+              ),
+            ),
+          );
+        }
+        return;
       }
       final user = await AuthService.getCurrentUser();
       if (user != null && mounted) {
@@ -69,10 +78,11 @@ class _LoginScreenState extends State<LoginScreen> {
           (route) => false,
         );
       }
-    } catch (e) {
+    } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Erro: ${e.toString()}')),
+          const SnackBar(
+              content: Text('Não foi possível concluir. Tente novamente.')),
         );
       }
     } finally {
@@ -97,7 +107,12 @@ class _LoginScreenState extends State<LoginScreen> {
         password: _passwordController.text,
       );
       if (!success) {
-        throw Exception('E-mail ou senha incorretos');
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('E-mail ou senha incorretos.')),
+          );
+        }
+        return;
       }
       final user = await AuthService.getCurrentUser();
       if (user != null && mounted) {
@@ -114,10 +129,11 @@ class _LoginScreenState extends State<LoginScreen> {
           (route) => false,
         );
       }
-    } catch (e) {
+    } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Erro: ${e.toString()}')),
+          const SnackBar(
+              content: Text('Não foi possível concluir. Tente novamente.')),
         );
       }
     } finally {
@@ -157,7 +173,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     TextFormField(
                       controller: _nameController,
                       decoration: const InputDecoration(
-                        hintText: 'Digite seu nome',
+                        hintText: 'Como você quer ser chamado',
                         border: OutlineInputBorder(),
                       ),
                       validator: (value) {
@@ -181,16 +197,17 @@ class _LoginScreenState extends State<LoginScreen> {
                     controller: _emailController,
                     keyboardType: TextInputType.emailAddress,
                     decoration: const InputDecoration(
-                      hintText: 'Digite seu e-mail',
+                      hintText: 'seu@email.com',
                       border: OutlineInputBorder(),
                     ),
                     validator: (value) {
-                      if (value == null || value.isEmpty) {
+                      if (value == null || value.trim().isEmpty) {
                         return 'Por favor, digite seu e-mail';
                       }
                       final emailRegex =
                           RegExp(r'^[\w.+-]+@([\w-]+\.)+[\w-]{2,}$');
-                      if (!emailRegex.hasMatch(value)) {
+                      if (!emailRegex.hasMatch(
+                          AuthService.normalizeEmail(value))) {
                         return 'Por favor, digite um e-mail válido';
                       }
                       return null;
@@ -208,26 +225,39 @@ class _LoginScreenState extends State<LoginScreen> {
                   TextFormField(
                     controller: _passwordController,
                     obscureText: true,
-                    decoration: const InputDecoration(
-                      hintText: 'Digite sua senha',
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      hintText: widget.isLogin
+                          ? 'Digite sua senha'
+                          : 'Mínimo de ${AuthService.minPasswordLength} caracteres',
+                      border: const OutlineInputBorder(),
                     ),
                     validator: (value) {
                       if (value == null || value.isEmpty) {
                         return 'Por favor, digite sua senha';
                       }
-                      if (!widget.isLogin && value.length < 6) {
-                        return 'A senha deve ter pelo menos 6 caracteres';
+                      if (!widget.isLogin &&
+                          value.length < AuthService.minPasswordLength) {
+                        return 'A senha deve ter pelo menos '
+                            '${AuthService.minPasswordLength} caracteres';
                       }
                       return null;
                     },
                   ),
+                  if (!widget.isLogin) ...[
+                    const SizedBox(height: 24),
+                    const PrivacySummary(),
+                    const SizedBox(height: 8),
+                    ConsentCheckbox(
+                      value: _consent,
+                      onChanged: (v) => setState(() => _consent = v),
+                    ),
+                  ],
                   const SizedBox(height: 32),
                   SizedBox(
                     width: double.infinity,
                     height: 56,
                     child: ElevatedButton(
-                      onPressed: _isLoading
+                      onPressed: _isLoading || (!widget.isLogin && !_consent)
                           ? null
                           : () {
                               if (widget.isLogin) {

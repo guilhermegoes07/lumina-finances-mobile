@@ -1,7 +1,8 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import 'helpers/seed.dart';
 
 import 'package:lumina_finances/models/transaction.dart';
 import 'package:lumina_finances/services/export_import_service.dart';
@@ -43,7 +44,7 @@ void main() {
   });
 
   test('reimportar o mesmo arquivo não duplica', () async {
-    SharedPreferences.setMockInitialValues({
+    await seedLegacyPrefs({
       'users': jsonEncode([
         {'name': 'A', 'email': _email, 'passwordHash': '', 'profileType': 'Pessoal'}
       ]),

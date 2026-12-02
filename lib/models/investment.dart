@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../services/auth_service.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import '../security/secure_store.dart';
+import '../security/user_data_repository.dart';
 import 'dart:convert';
 import 'user_investment.dart';
 
@@ -274,30 +275,35 @@ class InvestmentModel extends ChangeNotifier {
     ];
   }
 
-  Future<String?> _getUserKey() async {
-    final user = await AuthService.getCurrentUser();
-    if (user == null || user['email'] == null) return null;
-    return 'investments_${user['email']}';
+  static const _storeName = 'investments';
+  UserDataRepository get _repo => UserDataRepository.instance;
+
+  Future<List<String>> _readRaw(String key) async {
+    try {
+      return await _repo.readList(key) ?? [];
+    } on SecureStoreException {
+      return [];
+    }
   }
 
   Future<void> loadUserInvestments() async {
-    final key = await _getUserKey();
-    if (key == null) {
-      _userInvestments = [];
-      notifyListeners();
-      return;
-    }
-    final prefs = await SharedPreferences.getInstance();
-    final jsonList = prefs.getStringList(key) ?? [];
-    _userInvestments = jsonList.map((json) => UserInvestment.fromMap(jsonDecode(json))).toList();
+    // Descarta o resultado se a sessão mudou durante a leitura.
+    final epoch = AuthService.sessionEpoch.value;
+    final key = await _repo.userKey(_storeName);
+    final loaded = key == null
+        ? <UserInvestment>[]
+        : (await _readRaw(key))
+            .map((json) => UserInvestment.fromMap(jsonDecode(json)))
+            .toList();
+    if (AuthService.sessionEpoch.value != epoch) return;
+    _userInvestments = loaded;
     notifyListeners();
   }
 
   Future<void> addUserInvestment(Investment investment, double amount) async {
-    final key = await _getUserKey();
+    final key = await _repo.userKey(_storeName);
     if (key == null) return;
-    final prefs = await SharedPreferences.getInstance();
-    final jsonList = prefs.getStringList(key) ?? [];
+    final jsonList = await _readRaw(key);
 
     // Gerar id incremental
     int newId = 1;
@@ -323,7 +329,7 @@ class InvestmentModel extends ChangeNotifier {
     );
 
     jsonList.add(jsonEncode(userInvestment.toMap()));
-    await prefs.setStringList(key, jsonList);
+    await _repo.writeList(key, jsonList);
     await loadUserInvestments();
   }
 
@@ -364,14 +370,13 @@ class InvestmentModel extends ChangeNotifier {
   }
 
   Future<void> removeUserInvestment(int id) async {
-    final key = await _getUserKey();
+    final key = await _repo.userKey(_storeName);
     if (key == null) return;
     
     _userInvestments.removeWhere((inv) => inv.id == id);
     
-    final prefs = await SharedPreferences.getInstance();
     final jsonList = _userInvestments.map((inv) => jsonEncode(inv.toMap())).toList();
-    await prefs.setStringList(key, jsonList);
+    await _repo.writeList(key, jsonList);
     notifyListeners();
   }
 } 

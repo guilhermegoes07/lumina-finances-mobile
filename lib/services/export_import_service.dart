@@ -1,5 +1,7 @@
 import 'dart:io';
 import 'dart:convert';
+import 'dart:typed_data';
+import 'package:file_picker/file_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:intl/intl.dart';
 import '../models/transaction.dart';
@@ -7,100 +9,133 @@ import '../models/transaction.dart';
 class ExportImportService {
   static final _dateFormat = DateFormat('yyyy-MM-dd');
 
-  /// Exporta as transações para um arquivo JSON
-  static Future<File> exportTransactions({
-    required List<Transaction> transactions,
-    String? fileName,
-  }) async {
-    try {
-      // Obter o diretório apropriado
-      Directory? directory;
-      
-      if (Platform.isAndroid) {
-        // Para Android, tentar primeiro o diretório externo de downloads
-        try {
-          // Tentar a pasta pública de Downloads
-          final possiblePaths = [
-            '/storage/emulated/0/Download',
-            '/storage/emulated/0/Downloads',
-          ];
-          
-          for (var path in possiblePaths) {
-            final dir = Directory(path);
-            if (await dir.exists()) {
-              directory = dir;
-              break;
-            }
-          }
-          
-          // Se não encontrou, usar o diretório de documentos externos
-          if (directory == null) {
-            directory = await getExternalStorageDirectory();
-            if (directory != null) {
-              // Criar subpasta "Lumina" dentro do diretório do app
-              directory = Directory('${directory.path}/Extratos');
-              if (!await directory.exists()) {
-                await directory.create(recursive: true);
-              }
-            }
-          }
-        } catch (e) {
-          // Fallback para diretório de documentos do app
-          directory = await getApplicationDocumentsDirectory();
-        }
-      } else if (Platform.isIOS) {
-        // Para iOS, usar o diretório de documentos
-        directory = await getApplicationDocumentsDirectory();
-      } else {
-        // Para outras plataformas, usar documentos
-        directory = await getApplicationDocumentsDirectory();
-      }
-      
-      if (directory == null) {
-        throw Exception('Não foi possível acessar o diretório de armazenamento');
-      }
-      
-      // Criar nome do arquivo se não fornecido
-      final timestamp = DateFormat('yyyyMMdd_HHmmss').format(DateTime.now());
-      final defaultFileName = 'extrato_lumina_$timestamp.json';
-      final actualFileName = fileName ?? defaultFileName;
-      
-      // Criar o arquivo
-      final file = File('${directory.path}/$actualFileName');
-      
-      // Preparar dados para exportação
-      final exportData = {
-        'app': 'Lumina Finances',
-        'version': '1.0.0',
-        'export_date': DateTime.now().toIso8601String(),
-        'total_transactions': transactions.length,
-        'transactions': transactions.map((transaction) => {
-          'id': transaction.id,
-          'title': transaction.title,
-          'amount': transaction.amount,
-          'date': _dateFormat.format(transaction.date),
-          'category': transaction.category,
-          'type': transaction.type,
-          'is_recurring': transaction.isRecurring,
-          'recurrence_frequency': transaction.recurrenceFrequency,
-          'description': transaction.description,
-        }).toList(),
-      };
-      
-      // Escrever o JSON no arquivo
-      final jsonString = JsonEncoder.withIndent('  ').convert(exportData);
-      await file.writeAsString(jsonString);
-      
-      return file;
-    } catch (e) {
-      throw Exception('Erro ao exportar transações: $e');
+  static const exportPrefix = 'extrato_lumina_';
+  static final _pdfPattern = RegExp(r'^lumina_finances_.*\.pdf$');
+  static final _jsonPattern = RegExp(r'^extrato_lumina_.*\.json$');
+
+  /// Tamanho máximo do arquivo importado.
+  static const maxImportBytes = 10 * 1024 * 1024;
+
+  static String exportFileName() =>
+      '$exportPrefix${DateFormat('yyyyMMdd_HHmmss').format(DateTime.now())}.json';
+
+  /// Conteúdo do extrato (JSON legível). O arquivo NÃO é criptografado.
+  static String buildExportJson(List<Transaction> transactions) {
+    final exportData = {
+      'app': 'Lumina Finances',
+      'version': '1.0.0',
+      'export_date': DateTime.now().toIso8601String(),
+      'total_transactions': transactions.length,
+      'transactions': transactions
+          .map((transaction) => {
+                'id': transaction.id,
+                'title': transaction.title,
+                'amount': transaction.amount,
+                'date': _dateFormat.format(transaction.date),
+                'category': transaction.category,
+                'type': transaction.type,
+                'is_recurring': transaction.isRecurring,
+                'recurrence_frequency': transaction.recurrenceFrequency,
+                'description': transaction.description,
+              })
+          .toList(),
+    };
+    return const JsonEncoder.withIndent('  ').convert(exportData);
+  }
+
+  /// "Salvar": diálogo do sistema para o usuário escolher onde gravar.
+  /// Android/iOS gravam os bytes direto no destino escolhido (sem permissão de
+  /// armazenamento); desktop devolve o caminho e o app grava. Retorna onde
+  /// salvou ou null se o usuário cancelou.
+  static Future<String?> saveWithDialog(List<Transaction> transactions) async {
+    final bytes = Uint8List.fromList(utf8.encode(buildExportJson(transactions)));
+    final name = exportFileName();
+    if (Platform.isAndroid || Platform.isIOS) {
+      return FilePicker.platform.saveFile(
+        dialogTitle: 'Salvar extrato',
+        fileName: name,
+        type: FileType.custom,
+        allowedExtensions: ['json'],
+        bytes: bytes,
+      );
     }
+    final path = await FilePicker.platform.saveFile(
+      dialogTitle: 'Salvar extrato',
+      fileName: name,
+      type: FileType.custom,
+      allowedExtensions: ['json'],
+    );
+    if (path == null) return null;
+    await File(path).writeAsBytes(bytes, flush: true);
+    return path;
+  }
+
+  /// "Compartilhar": grava num arquivo temporário, entrega para [use] e apaga
+  /// o arquivo no fim, mesmo se der erro.
+  static Future<void> withTempExport(
+    List<Transaction> transactions, {
+    required Future<void> Function(File file) use,
+    Directory? tempDir,
+  }) async {
+    final dir = tempDir ?? await getTemporaryDirectory();
+    final file = File('${dir.path}/${exportFileName()}');
+    try {
+      await file.writeAsString(buildExportJson(transactions), flush: true);
+      await use(file);
+    } finally {
+      try {
+        if (await file.exists()) await file.delete();
+      } catch (_) {}
+    }
+  }
+
+  /// Apaga extratos JSON e PDFs que versões anteriores deixavam em Documentos
+  /// (e restos no temporário). Nunca falha.
+  static Future<void> cleanupOldExports({List<Directory>? dirs}) async {
+    final targets = dirs ?? await _appDirs();
+    for (final dir in targets) {
+      try {
+        if (!await dir.exists()) continue;
+        await for (final e in dir.list(followLinks: false)) {
+          if (e is! File) continue;
+          final name = e.uri.pathSegments.last;
+          if (_jsonPattern.hasMatch(name) || _pdfPattern.hasMatch(name)) {
+            try {
+              await e.delete();
+            } catch (_) {}
+          }
+        }
+      } catch (_) {}
+    }
+  }
+
+  static Future<List<Directory>> _appDirs() async {
+    final out = <Directory>[];
+    Future<void> add(Future<Directory?> Function() f) async {
+      try {
+        final d = await f();
+        if (d != null) out.add(d);
+      } catch (_) {}
+    }
+
+    await add(getApplicationDocumentsDirectory);
+    await add(getTemporaryDirectory);
+    if (Platform.isAndroid) {
+      await add(() async {
+        final ext = await getExternalStorageDirectory();
+        return ext == null ? null : Directory('${ext.path}/Extratos');
+      });
+    }
+    return out;
   }
 
   /// Importa transações de um arquivo JSON exportado pelo app.
   static Future<ImportResult> importTransactions(File file) async {
     if (!await file.exists()) {
       throw const FormatException('Arquivo não encontrado');
+    }
+    if (await file.length() > maxImportBytes) {
+      throw const FormatException('Arquivo grande demais (máximo de 10 MB)');
     }
     return parseTransactionsJson(await file.readAsString());
   }
@@ -177,87 +212,6 @@ class ExportImportService {
       return d;
     } catch (_) {
       return null;
-    }
-  }
-
-  /// Valida se um arquivo JSON é um extrato válido
-  static Future<bool> validateImportFile(File file) async {
-    try {
-      if (!await file.exists()) {
-        return false;
-      }
-      
-      final jsonString = await file.readAsString();
-      final Map<String, dynamic> data = jsonDecode(jsonString);
-      
-      // Verificações básicas
-      if (data['app'] != 'Lumina Finances') {
-        return false;
-      }
-      
-      if (data['transactions'] == null || data['transactions'] is! List) {
-        return false;
-      }
-      
-      // Verificar se pelo menos uma transação tem os campos obrigatórios
-      final List<dynamic> transactions = data['transactions'];
-      if (transactions.isNotEmpty) {
-        final firstTransaction = transactions.first;
-        if (firstTransaction['title'] == null ||
-            firstTransaction['amount'] == null ||
-            firstTransaction['date'] == null ||
-            firstTransaction['type'] == null) {
-          return false;
-        }
-      }
-      
-      return true;
-    } catch (e) {
-      return false;
-    }
-  }
-
-  /// Obter estatísticas do arquivo de importação
-  static Future<Map<String, dynamic>> getImportStatistics(File file) async {
-    try {
-      if (!await file.exists()) {
-        throw Exception('Arquivo não encontrado');
-      }
-      
-      final jsonString = await file.readAsString();
-      final Map<String, dynamic> data = jsonDecode(jsonString);
-      
-      final List<dynamic> transactions = data['transactions'] ?? [];
-      
-      double totalIncome = 0.0;
-      double totalExpense = 0.0;
-      int incomeCount = 0;
-      int expenseCount = 0;
-      
-      for (var transaction in transactions) {
-        final amount = (transaction['amount'] ?? 0.0).toDouble();
-        final type = transaction['type'] ?? 'expense';
-        
-        if (type == 'income') {
-          totalIncome += amount;
-          incomeCount++;
-        } else {
-          totalExpense += amount;
-          expenseCount++;
-        }
-      }
-      
-      return {
-        'total_transactions': transactions.length,
-        'total_income': totalIncome,
-        'total_expense': totalExpense,
-        'income_count': incomeCount,
-        'expense_count': expenseCount,
-        'export_date': data['export_date'],
-        'app_version': data['version'],
-      };
-    } catch (e) {
-      throw Exception('Erro ao obter estatísticas: $e');
     }
   }
 }
