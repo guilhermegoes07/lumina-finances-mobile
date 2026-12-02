@@ -53,8 +53,10 @@ dependencies:
   printing: ^5.11.1
   local_auth: ^2.1.8
   url_launcher: ^6.2.2
-  file_picker: ^6.1.1
-  permission_handler: ^11.0.1
+  # 8.x: saveFile com bytes no Android/iOS (sem permissão de armazenamento) e
+  # NSSavePanel nativo no macOS; a 6.x usava osascript no macOS e o
+  # registrar v1 (removido do Flutter) no Android.
+  file_picker: ^8.3.7
   share_plus: ^7.2.1
 
 # Overrides para compatibilidade com Flutter 3.4x / Dart 3.1x (dependências transitivas antigas não compilam).

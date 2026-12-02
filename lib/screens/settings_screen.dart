@@ -11,6 +11,9 @@ import '../models/transaction.dart';
 import '../models/financial_goal.dart';
 import '../services/auth_service.dart';
 import '../services/pdf_service.dart';
+import 'dart:io';
+import '../security/app_lock_controller.dart';
+import '../security/security_service.dart';
 import '../security/security_settings_screen.dart';
 import 'welcome_screen.dart';
 import 'package:printing/printing.dart';
@@ -64,7 +67,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Erro ao salvar dados do perfil: $e'),
+            content: const Text('Não foi possível salvar o perfil.'),
             backgroundColor: Colors.red,
           ),
         );
@@ -72,6 +75,82 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
   
+  /// Exportar Dados > PDF. Messenger capturado antes de qualquer await (o
+  /// fluxo antigo usava o context de um sheet já fechado e o snackbar
+  /// "Visualizar" nunca aparecia). O PDF é gerado no diretório temporário,
+  /// lido para a memória e apagado na hora.
+  Future<void> _exportPdf() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final transactionModel =
+        Provider.of<TransactionModel>(context, listen: false);
+    final goalModel = Provider.of<FinancialGoalModel>(context, listen: false);
+
+    final kind = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Escolha o tipo de relatório'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.receipt_long),
+              title: const Text('Transações'),
+              onTap: () => Navigator.pop(context, 'transactions'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.flag),
+              title: const Text('Metas Financeiras'),
+              onTap: () => Navigator.pop(context, 'goals'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (kind == null || !mounted) return;
+    if (!await SecurityService.requireReauth(context,
+        title: 'Exportar relatório')) {
+      return;
+    }
+
+    messenger.showSnackBar(const SnackBar(
+        content: Text('Gerando PDF...'), duration: Duration(seconds: 2)));
+    try {
+      final File file = kind == 'transactions'
+          ? await PdfService.generateTransactionsReport(
+              transactions: transactionModel.transactions,
+              balance: transactionModel.balance,
+              totalIncome: transactionModel.totalIncome,
+              totalExpenses: transactionModel.totalExpenses,
+            )
+          : await PdfService.generateGoalsReport(goals: goalModel.goals);
+      final name = file.uri.pathSegments.last;
+      final bytes = await file.readAsBytes();
+      await file.delete();
+
+      messenger.clearSnackBars();
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text('PDF gerado: $name'),
+          duration: const Duration(seconds: 8),
+          action: SnackBarAction(
+            label: 'Visualizar',
+            onPressed: () => AppLockController.suspend(
+              () => Printing.sharePdf(bytes: bytes, filename: name),
+            ),
+          ),
+        ),
+      );
+    } catch (_) {
+      messenger.clearSnackBars();
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('Não foi possível gerar o PDF.'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final appSettings = Provider.of<AppSettings>(context);
@@ -351,7 +430,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           
                           try {
                             if (await canLaunchUrl(emailUri)) {
-                              await launchUrl(emailUri);
+                              await AppLockController.suspend(() => launchUrl(emailUri));
                             } else {
                               if (context.mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
@@ -366,7 +445,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             if (context.mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
-                                  content: Text('Erro ao abrir email: $e'),
+                                  content: const Text('Não foi possível abrir o e-mail.'),
                                   backgroundColor: Colors.red,
                                 ),
                               );
@@ -500,127 +579,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             leading: const Icon(Icons.file_download_outlined),
             title: const Text('Exportar Dados'),
             subtitle: const Text('Gerar relatório em PDF'),
-            onTap: () {
-              showModalBottomSheet(
-                context: context,
-                builder: (context) => Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const ListTile(
-                      title: Text(
-                        'Exportar Dados',
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                    const Divider(),
-                    ListTile(
-                      leading: const Icon(Icons.picture_as_pdf_outlined),
-                      title: const Text('Exportar como PDF'),
-                      onTap: () async {
-                        Navigator.pop(context);
-                        
-                        // Mostrar indicador de progresso
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Gerando PDF...'),
-                            duration: Duration(seconds: 2),
-                          ),
-                        );
-                        
-                        try {
-                          final transactionModel = Provider.of<TransactionModel>(context, listen: false);
-                          final goalModel = Provider.of<FinancialGoalModel>(context, listen: false);
-                          
-                          // Opção de escolher entre transações ou metas
-                          final result = await showDialog<String>(
-                            context: context,
-                            builder: (context) => AlertDialog(
-                              title: const Text('Escolha o tipo de relatório'),
-                              content: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  ListTile(
-                                    leading: const Icon(Icons.receipt_long),
-                                    title: const Text('Transações'),
-                                    onTap: () => Navigator.pop(context, 'transactions'),
-                                  ),
-                                  ListTile(
-                                    leading: const Icon(Icons.flag),
-                                    title: const Text('Metas Financeiras'),
-                                    onTap: () => Navigator.pop(context, 'goals'),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          );
-                          
-                          if (result == null) return;
-                          
-                          if (result == 'transactions') {
-                            final file = await PdfService.generateTransactionsReport(
-                              transactions: transactionModel.transactions,
-                              balance: transactionModel.balance,
-                              totalIncome: transactionModel.totalIncome,
-                              totalExpenses: transactionModel.totalExpenses,
-                            );
-                            
-                            if (mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text('PDF gerado: ${file.path.split('/').last}'),
-                                  action: SnackBarAction(
-                                    label: 'Visualizar',
-                                    onPressed: () async {
-                                      await Printing.sharePdf(
-                                        bytes: await file.readAsBytes(),
-                                        filename: file.path.split('/').last,
-                                      );
-                                    },
-                                  ),
-                                ),
-                              );
-                            }
-                          } else if (result == 'goals') {
-                            final file = await PdfService.generateGoalsReport(
-                              goals: goalModel.goals,
-                            );
-                            
-                            if (mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text('PDF gerado: ${file.path.split('/').last}'),
-                                  action: SnackBarAction(
-                                    label: 'Visualizar',
-                                    onPressed: () async {
-                                      await Printing.sharePdf(
-                                        bytes: await file.readAsBytes(),
-                                        filename: file.path.split('/').last,
-                                      );
-                                    },
-                                  ),
-                                ),
-                              );
-                            }
-                          }
-                        } catch (e) {
-                          if (mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text('Erro ao gerar PDF: $e'),
-                                backgroundColor: Colors.red,
-                              ),
-                            );
-                          }
-                        }
-                      },
-                    ),
-                    const SizedBox(height: 16),
-                  ],
-                ),
-              );
-            },
+            onTap: _exportPdf,
           ),
           
           // Segurança
@@ -663,7 +622,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     );
                 } catch (e) {
                   messenger.showSnackBar(
-                    SnackBar(content: Text('Erro ao sair: $e')),
+                    const SnackBar(content: Text('Não foi possível sair. Tente novamente.')),
                   );
                 }
               },

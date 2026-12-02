@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
@@ -13,6 +15,7 @@ import 'security/app_lock_controller.dart';
 import 'security/lock_gate.dart';
 import 'security/security_bootstrap.dart';
 import 'security/security_service.dart';
+import 'services/export_import_service.dart';
 import 'services/session_service.dart';
 
 void main() async {
@@ -28,6 +31,9 @@ void main() async {
     runApp(const _StorageErrorApp());
     return;
   }
+
+  // Extratos/PDFs que versões antigas deixavam em Documentos.
+  unawaited(ExportImportService.cleanupOldExports());
 
   // Bloqueio: decide antes do primeiro frame se o app abre bloqueado.
   final lock = AppLockController(auth: SecurityService.instance);

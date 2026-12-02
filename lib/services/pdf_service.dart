@@ -222,7 +222,7 @@ class PdfService {
     );
 
     // Salvar o arquivo
-    final directory = await getApplicationDocumentsDirectory();
+    final directory = await getTemporaryDirectory(); // apagado depois de compartilhar
     final now = DateTime.now();
     final filename = 'lumina_finances_${DateFormat('yyyyMMdd_HHmmss').format(now)}.pdf';
     final file = File('${directory.path}/$filename');
@@ -390,7 +390,7 @@ class PdfService {
     );
 
     // Salvar o arquivo
-    final directory = await getApplicationDocumentsDirectory();
+    final directory = await getTemporaryDirectory(); // apagado depois de compartilhar
     final now = DateTime.now();
     final filename = 'lumina_finances_metas_${DateFormat('yyyyMMdd_HHmmss').format(now)}.pdf';
     final file = File('${directory.path}/$filename');

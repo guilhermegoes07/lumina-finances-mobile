@@ -117,10 +117,11 @@ class _TransactionScreenState extends State<TransactionScreen> {
       if (mounted) {
         Navigator.pop(context, true);
       }
-    } catch (e) {
+    } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Erro: ${e.toString()}')),
+          const SnackBar(
+              content: Text('Não foi possível salvar a transação.')),
         );
       }
     } finally {
