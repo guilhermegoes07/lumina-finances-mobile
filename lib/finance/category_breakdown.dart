@@ -27,8 +27,10 @@ class CategoryTotal {
     required this.previous,
   });
 
-  /// Variação em relação ao período anterior (null sem base).
-  double? get change => previous == 0 ? null : (total - previous) / previous;
+  /// Variação percentual em relação ao período anterior (12,5 = +12,5%;
+  /// null sem base), no mesmo formato de `percentChange`.
+  double? get change =>
+      previous == 0 ? null : (total - previous) / previous.abs() * 100;
 }
 
 class CategoryBreakdown {

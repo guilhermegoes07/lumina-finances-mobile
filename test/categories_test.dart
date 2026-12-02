@@ -80,6 +80,7 @@ void main() {
       expect(ali.count, 2);
       expect(ali.share, closeTo(150 / 190, 1e-9));
       expect(ali.previous, 300);
+      expect(ali.change, closeTo(-50, 1e-9)); // 150 contra 300 = −50%
       expect(r.categories.last.scheduled, 40);
       // Lazer só existia no mês anterior: aparece com zero para comparar
       expect(r.droppedCategories, ['Lazer']);
