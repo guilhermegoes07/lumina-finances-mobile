@@ -98,7 +98,7 @@ class _TransactionScreenState extends State<TransactionScreen> {
       
       final transaction = Transaction(
         id: widget.transaction?.id,
-        title: _titleController.text,
+        title: _titleController.text.trim(),
         amount: amount,
         date: _selectedDate,
         category: _selectedCategory,
@@ -168,6 +168,30 @@ class _TransactionScreenState extends State<TransactionScreen> {
               
               const SizedBox(height: 24),
               
+              // Título
+              Text(
+                'Título',
+                style: textStyle,
+              ),
+              const SizedBox(height: 8),
+              TextFormField(
+                controller: _titleController,
+                textCapitalization: TextCapitalization.sentences,
+                maxLength: 80,
+                decoration: InputDecoration(
+                  hintText: 'Ex.: Mercado, Uber, Aluguel',
+                  counterText: '',
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+                validator: (value) => (value == null || value.trim().isEmpty)
+                    ? 'Dê um nome para a transação'
+                    : null,
+              ),
+
+              const SizedBox(height: 24),
+
               // Valor
               Text(
                 'Valor',
@@ -339,14 +363,14 @@ class _TransactionScreenState extends State<TransactionScreen> {
               
               // Descrição
               Text(
-                'Descrição',
+                'Descrição (opcional)',
                 style: textStyle,
               ),
               const SizedBox(height: 8),
               TextFormField(
                 controller: _descriptionController,
                 decoration: InputDecoration(
-                  hintText: 'Adicione uma descrição',
+                  hintText: 'Algum detalhe para lembrar depois',
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8),
                     borderSide: BorderSide(color: borderColor),

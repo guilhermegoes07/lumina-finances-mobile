@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'dashboard_screen.dart';
+import 'home_shell.dart';
 import '../models/user_profile.dart';
 import 'dart:convert';
 import 'package:crypto/crypto.dart';
@@ -65,7 +65,7 @@ class _LoginScreenState extends State<LoginScreen> {
         );
         // Limpa a pilha (welcome + login) para o dashboard não mostrar "voltar".
         Navigator.of(context).pushAndRemoveUntil(
-          MaterialPageRoute(builder: (_) => const DashboardScreen()),
+          MaterialPageRoute(builder: (_) => const HomeShell()),
           (route) => false,
         );
       }
@@ -110,7 +110,7 @@ class _LoginScreenState extends State<LoginScreen> {
         );
         // Limpa a pilha (welcome + login) para o dashboard não mostrar "voltar".
         Navigator.of(context).pushAndRemoveUntil(
-          MaterialPageRoute(builder: (_) => const DashboardScreen()),
+          MaterialPageRoute(builder: (_) => const HomeShell()),
           (route) => false,
         );
       }

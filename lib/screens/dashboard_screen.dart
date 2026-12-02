@@ -17,6 +17,9 @@ import '../widgets/responsive.dart';
 import '../services/session_service.dart';
 import '../models/investment.dart';
 import '../utils/finance_math.dart';
+import '../widgets/transaction_tile.dart';
+import 'transactions_screen.dart';
+import 'home_shell.dart';
 import '../widgets/user_avatar.dart';
 
 class DashboardScreen extends StatefulWidget {
@@ -35,13 +38,10 @@ class _DashboardScreenState extends State<DashboardScreen>
   @override
   void initState() {
     super.initState();
-    _loadData();
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
+    // Checa a sessão só ao abrir. Antes rodava a cada mudança de Provider e,
+    // no logout, competia com a navegação para a tela de boas-vindas.
     _checkIfLoggedIn();
+    _loadData();
   }
 
   Future<void> _checkIfLoggedIn() async {
@@ -432,7 +432,7 @@ class _DashboardScreenState extends State<DashboardScreen>
       else
         ...transactionModel.transactions
             .take(5)
-            .map((t) => _buildTransactionItem(t))
+            .map((t) => TransactionTile(transaction: t))
             .toList(),
     ];
 
@@ -542,110 +542,26 @@ class _DashboardScreenState extends State<DashboardScreen>
               );
             },
           ),
-          GestureDetector(
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (context) => const SettingsScreen()),
-              );
+          IconButton(
+            tooltip: 'Perfil e configurações',
+            icon: UserAvatar(
+                name: userProfile.name, avatarUrl: userProfile.avatarUrl),
+            onPressed: () {
+              final shell = HomeShell.maybeOf(context);
+              if (shell != null) {
+                shell.select(HomeTab.configuracoes);
+              } else {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (context) => const SettingsScreen()),
+                );
+              }
             },
-            child: Padding(
-              padding: const EdgeInsets.all(8.0),
-              child: UserAvatar(name: userProfile.name, avatarUrl: userProfile.avatarUrl),
-            ),
           ),
         ],
       ),
-      body: isWide
-          ? Row(
-              children: [
-                NavigationRail(
-                  selectedIndex: 0,
-                  extended: width >= Breakpoints.expanded,
-                  labelType: width >= Breakpoints.expanded
-                      ? NavigationRailLabelType.none
-                      : NavigationRailLabelType.all,
-                  onDestinationSelected: _onNavTap,
-                  destinations: const [
-                    NavigationRailDestination(
-                        icon: Icon(Icons.home), label: Text('Dashboard')),
-                    NavigationRailDestination(
-                        icon: Icon(Icons.trending_up),
-                        label: Text('Investimentos')),
-                    NavigationRailDestination(
-                        icon: Icon(Icons.add_circle_outline),
-                        label: Text('Adicionar')),
-                    NavigationRailDestination(
-                        icon: Icon(Icons.insert_chart_outlined),
-                        label: Text('Relatórios')),
-                    NavigationRailDestination(
-                        icon: Icon(Icons.settings),
-                        label: Text('Configurações')),
-                  ],
-                ),
-                const VerticalDivider(width: 1, thickness: 1),
-                Expanded(child: body),
-              ],
-            )
-          : body,
-      bottomNavigationBar: isWide
-          ? null
-          : BottomNavigationBar(
-              currentIndex: 0,
-              type: BottomNavigationBarType.fixed,
-              items: const [
-                BottomNavigationBarItem(
-                  icon: Icon(Icons.home),
-                  label: 'Dashboard',
-                ),
-                BottomNavigationBarItem(
-                  icon: Icon(Icons.trending_up),
-                  label: 'Investimentos',
-                ),
-                BottomNavigationBarItem(
-                  icon: Icon(Icons.add_circle_outline),
-                  label: 'Adicionar',
-                ),
-                BottomNavigationBarItem(
-                  icon: Icon(Icons.insert_chart_outlined),
-                  label: 'Relatórios',
-                ),
-                BottomNavigationBarItem(
-                  icon: Icon(Icons.settings),
-                  label: 'Configurações',
-                ),
-              ],
-              onTap: _onNavTap,
-            ),
+      body: body,
     );
-  }
-
-  void _onNavTap(int index) {
-    if (index == 1) {
-      // Investimentos
-      Navigator.push(
-        context,
-        MaterialPageRoute(builder: (context) => const InvestmentsScreen()),
-      );
-    } else if (index == 2) {
-      // Adicionar transação
-      Navigator.push(
-        context,
-        MaterialPageRoute(builder: (context) => const TransactionScreen()),
-      );
-    } else if (index == 3) {
-      // Relatórios
-      Navigator.push(
-        context,
-        MaterialPageRoute(builder: (context) => const ReportsScreen()),
-      );
-    } else if (index == 4) {
-      // Configurações
-      Navigator.push(
-        context,
-        MaterialPageRoute(builder: (context) => const SettingsScreen()),
-      );
-    }
   }
 
   Widget _buildSummaryItem(
@@ -915,177 +831,6 @@ class _DashboardScreenState extends State<DashboardScreen>
     );
   }
 
-  Widget _buildTransactionItem(Transaction transaction) {
-    final isExpense = transaction.type == 'expense';
-    final iconData = isExpense ? Icons.arrow_upward : Icons.arrow_downward;
-    final iconColor = isExpense ? Colors.red : Colors.green;
-    final formattedDate = DateFormat.yMMMd('pt_BR').format(transaction.date);
-    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
-    final mutedTextColor = isDarkMode ? Colors.white70 : Colors.grey[600];
-
-    return InkWell(
-      onTap: () => _showTransactionDetailsModal(transaction),
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Theme.of(context).cardColor,
-          borderRadius: BorderRadius.circular(12),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(isDarkMode ? 0.3 : 0.05),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: iconColor.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Icon(
-                iconData,
-                color: iconColor,
-              ),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    transaction.title,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  Text(
-                    '${transaction.category} • $formattedDate',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: mutedTextColor,
-                    ),
-                  ),
-                  if (transaction.description.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4.0),
-                      child: Text(
-                        transaction.description,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: mutedTextColor,
-                          fontStyle: FontStyle.italic,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            Text(
-              '${isExpense ? '-' : '+'}${_moneyFormat.format(transaction.amount)}',
-              style: TextStyle(
-                fontWeight: FontWeight.bold,
-                color: iconColor,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _showTransactionDetailsModal(Transaction transaction) {
-    final isExpense = transaction.type == 'expense';
-    final iconColor = isExpense ? Colors.red : Colors.green;
-    final formattedDate = DateFormat.yMMMMd('pt_BR').format(transaction.date);
-    showModalBottomSheet(
-      context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (context) {
-        return Padding(
-          padding: const EdgeInsets.all(24.0),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Icon(
-                    isExpense ? Icons.arrow_upward : Icons.arrow_downward,
-                    color: iconColor,
-                    size: 32,
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      transaction.title,
-                      style: const TextStyle(
-                          fontSize: 20, fontWeight: FontWeight.bold),
-                    ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.delete_outline, color: Colors.red),
-                    tooltip: transaction.id == null
-                        ? 'Não é possível excluir transação antiga'
-                        : 'Remover',
-                    onPressed: transaction.id == null
-                        ? () {
-                            Navigator.pop(context);
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text(
-                                    'Não é possível excluir transações antigas. Adicione uma nova para testar a exclusão!'),
-                                backgroundColor: Colors.orange,
-                              ),
-                            );
-                          }
-                        : () async {
-                            Navigator.pop(context);
-                            final transactionModel =
-                                Provider.of<TransactionModel>(context,
-                                    listen: false);
-                            await transactionModel
-                                .deleteTransaction(transaction.id!);
-                          },
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Text(
-                '${transaction.category} • $formattedDate',
-                style: const TextStyle(fontSize: 14, color: Colors.grey),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Valor: ${isExpense ? '-' : '+'}${_moneyFormat.format(transaction.amount)}',
-                style: TextStyle(
-                    fontSize: 16,
-                    color: iconColor,
-                    fontWeight: FontWeight.bold),
-              ),
-              if (transaction.description.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                const Text('Descrição:',
-                    style: TextStyle(fontWeight: FontWeight.bold)),
-                Text(transaction.description),
-              ],
-            ],
-          ),
-        );
-      },
-    );
-  }
-
   Widget _buildEmptyTransactionsCard() {
     final isDarkMode = Theme.of(context).brightness == Brightness.dark;
 
@@ -1311,126 +1056,6 @@ class _DashboardScreenState extends State<DashboardScreen>
             ? Colors.grey[900]
             : null, // Fundo levemente mais claro para o modo escuro
       ),
-    );
-  }
-}
-
-class TransactionListScreen extends StatelessWidget {
-  const TransactionListScreen({Key? key}) : super(key: key);
-
-  @override
-  Widget build(BuildContext context) {
-    final transactionModel = Provider.of<TransactionModel>(context);
-    final transactions = transactionModel.transactions;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Todas as Transações')),
-      body: transactions.isEmpty
-          ? Center(child: Text('Nenhuma transação encontrada'))
-          : ListView.builder(
-              padding: const EdgeInsets.all(16),
-              itemCount: transactions.length,
-              itemBuilder: (context, index) {
-                final t = transactions[index];
-                return TransactionItem(
-                  transaction: t,
-                  onTap: (transaction) {
-                    // Chama o modal de detalhes do dashboard
-                    showModalBottomSheet(
-                      context: context,
-                      shape: const RoundedRectangleBorder(
-                        borderRadius:
-                            BorderRadius.vertical(top: Radius.circular(20)),
-                      ),
-                      builder: (context) {
-                        final isExpense = transaction.type == 'expense';
-                        final iconColor = isExpense ? Colors.red : Colors.green;
-                        final formattedDate =
-                            DateFormat.yMMMMd('pt_BR').format(transaction.date);
-                        return Padding(
-                          padding: const EdgeInsets.all(24.0),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Icon(
-                                    isExpense
-                                        ? Icons.arrow_upward
-                                        : Icons.arrow_downward,
-                                    color: iconColor,
-                                    size: 32,
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Text(
-                                      transaction.title,
-                                      style: const TextStyle(
-                                          fontSize: 20,
-                                          fontWeight: FontWeight.bold),
-                                    ),
-                                  ),
-                                  IconButton(
-                                    icon: const Icon(Icons.delete_outline,
-                                        color: Colors.red),
-                                    tooltip: transaction.id == null
-                                        ? 'Não é possível excluir transação antiga'
-                                        : 'Remover',
-                                    onPressed: transaction.id == null
-                                        ? () {
-                                            Navigator.pop(context);
-                                            ScaffoldMessenger.of(context)
-                                                .showSnackBar(
-                                              const SnackBar(
-                                                content: Text(
-                                                    'Não é possível excluir transações antigas. Adicione uma nova para testar a exclusão!'),
-                                                backgroundColor: Colors.orange,
-                                              ),
-                                            );
-                                          }
-                                        : () async {
-                                            Navigator.pop(context);
-                                            final transactionModel =
-                                                Provider.of<TransactionModel>(
-                                                    context,
-                                                    listen: false);
-                                            await transactionModel
-                                                .deleteTransaction(
-                                                    transaction.id!);
-                                          },
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                '${transaction.category} • $formattedDate',
-                                style: const TextStyle(
-                                    fontSize: 14, color: Colors.grey),
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                'Valor: ${isExpense ? '-' : '+'}${NumberFormat.currency(locale: 'pt_BR', symbol: 'R\$').format(transaction.amount)}',
-                                style: TextStyle(
-                                    fontSize: 16,
-                                    color: iconColor,
-                                    fontWeight: FontWeight.bold),
-                              ),
-                              if (transaction.description.isNotEmpty) ...[
-                                const SizedBox(height: 12),
-                                const Text('Descrição:',
-                                    style:
-                                        TextStyle(fontWeight: FontWeight.bold)),
-                                Text(transaction.description),
-                              ],
-                            ],
-                          ),
-                        );
-                      },
-                    );
-                  },
-                );
-              },
-            ),
     );
   }
 }
