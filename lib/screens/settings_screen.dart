@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../widgets/opening_balance_dialog.dart';
 import '../models/bank_account_model.dart';
 import '../models/app_settings.dart';
 import '../models/user_profile.dart';
@@ -303,6 +304,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
             },
           ),
           
+          // Saldo inicial com data
+          ListTile(
+            leading: const Icon(Icons.flag_circle_outlined),
+            title: const Text('Saldo inicial'),
+            subtitle: Text(openingBalanceSummary(
+                Provider.of<TransactionModel>(context).openingBalance)),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => showOpeningBalanceDialog(context),
+          ),
+
           // Limites de Gastos
           ListTile(
             leading: const Icon(Icons.attach_money),

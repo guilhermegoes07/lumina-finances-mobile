@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import '../models/bank_account.dart';
-import '../security/user_data_repository.dart';
-import 'dart:convert';
+import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
+import '../models/bank_account_model.dart';
+import '../models/transaction.dart';
 import '../widgets/responsive.dart';
 import '../utils/money.dart';
 import '../widgets/keyboard_aware_sheet.dart';
@@ -47,101 +49,48 @@ class _BankAccountsScreenState extends State<BankAccountsScreen> {
     super.dispose();
   }
   
-  Future<String?> _getUserKey() =>
-      UserDataRepository.instance.userKey('bankAccounts');
-  
+  late final BankAccountModel _model =
+      Provider.of<BankAccountModel?>(context, listen: false) ??
+          BankAccountModel();
+
+  List<Transaction> get _txs =>
+      Provider.of<TransactionModel?>(context, listen: false)?.transactions ??
+      const [];
+
+  /// Saldo de hoje da conta: informado + lançamentos ligados a ela.
+  double _saldo(BankAccount a) => BankAccountModel.balanceOf(a, _txs);
+
   Future<void> _loadAccounts() async {
-    setState(() {
-      _isLoading = true;
-    });
-    
+    setState(() => _isLoading = true);
     try {
-      final key = await _getUserKey();
-      if (key == null) {
-        setState(() {
-          _accounts = [];
-          _isLoading = false;
-        });
-        return;
-      }
-      final accountsJson =
-          await UserDataRepository.instance.readList(key) ?? [];
-      
-      if (accountsJson.isEmpty) {
-        // Adicionar algumas contas de exemplo na primeira execução
-        _accounts = [
-          BankAccount(
-            name: 'Minha Conta',
-            bankName: 'Banco Brasil',
-            accountType: 'Conta Corrente',
-            balance: 2500.0,
-          ),
-          BankAccount(
-            name: 'Poupança',
-            bankName: 'Caixa',
-            accountType: 'Conta Poupança',
-            balance: 8000.0,
-            iconName: 'savings',
-          ),
-          BankAccount(
-            name: 'Investimentos',
-            bankName: 'Corretora',
-            accountType: 'Investimentos',
-            balance: 15000.0,
-            iconName: 'trending_up',
-          ),
-        ];
-        
-        await _saveAccounts();
-      } else {
-        _accounts = accountsJson.map((json) => 
-          BankAccount.fromJson(jsonDecode(json))
-        ).toList();
-      }
-    } catch (e) {
-      // Tratar erro
+      await _model.load();
+      _accounts = List.of(_model.accounts);
+    } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Não foi possível carregar as contas.'),
-            backgroundColor: Colors.red,
-          ),
-        );
+        ScaffoldMessenger.of(context).showSnackBar(appSnackBar(
+            context, 'Não foi possível carregar as contas.',
+            kind: AppFeedback.error));
       }
     } finally {
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-        });
-      }
+      if (mounted) setState(() => _isLoading = false);
     }
   }
-  
+
   Future<void> _saveAccounts() async {
     try {
-      final key = await _getUserKey();
-      if (key == null) return;
-      final accountsJson = _accounts.map((account) => 
-        jsonEncode(account.toJson())
-      ).toList();
-      
-      await UserDataRepository.instance.writeList(key, accountsJson);
-    } catch (e) {
+      await _model.replaceAll(_accounts);
+    } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Não foi possível salvar as contas.'),
-            backgroundColor: Colors.red,
-          ),
-        );
+        ScaffoldMessenger.of(context).showSnackBar(appSnackBar(
+            context, 'Não foi possível salvar as contas.',
+            kind: AppFeedback.error));
       }
     }
   }
-  
-  double get _totalBalance {
-    return _accounts.fold(0, (sum, account) => sum + account.balance);
-  }
-  
+
+  double get _totalBalance =>
+      _accounts.fold(0.0, (sum, account) => sum + _saldo(account));
+
   void _showAccountForm({BankAccount? account}) {
     final isEditing = account != null;
     
@@ -149,7 +98,9 @@ class _BankAccountsScreenState extends State<BankAccountsScreen> {
     _nameController.text = isEditing ? account.name : '';
     _bankNameController.text = isEditing ? account.bankName : '';
     _selectedAccountType = isEditing ? account.accountType : 'Conta Corrente';
-    _balanceController.text = isEditing ? account.balance.toString() : '0.00';
+    _balanceController.text = isEditing
+        ? NumberFormat('#,##0.00', 'pt_BR').format(_saldo(account))
+        : '0,00';
     
     showModalBottomSheet(
       context: context,
@@ -267,11 +218,14 @@ class _BankAccountsScreenState extends State<BankAccountsScreen> {
                             final balance = parseMoney(_balanceController.text)!;
                             
                             if (isEditing) {
+                              // O valor digitado é o saldo de hoje; a base
+                              // guardada desconta os lançamentos ligados.
                               final updatedAccount = account.copyWith(
                                 name: name,
                                 bankName: bankName,
                                 accountType: accountType,
-                                balance: balance,
+                                balance: BankAccountModel.baseFor(
+                                    account, _txs, balance),
                               );
                               
                               setState(() {
@@ -372,7 +326,7 @@ class _BankAccountsScreenState extends State<BankAccountsScreen> {
             Text('Conta: ${account.name}'),
             const SizedBox(height: 8),
             Text(
-              'Saldo atual: ${brl.format(account.balance)}',
+              'Saldo atual: ${brl.format(_saldo(account))}',
               style: AppTypography.money(TextStyle(
                 fontWeight: FontWeight.bold,
                 color: Theme.of(context).colorScheme.primary,
@@ -404,7 +358,7 @@ class _BankAccountsScreenState extends State<BankAccountsScreen> {
                 final currentAccount = _accounts[index];
                 // Checa o saldo ANTES de fechar e alterar: antes o "return"
                 // saía só do setState e o aviso de sucesso aparecia mesmo assim.
-                if (!isDeposit && amount > currentAccount.balance) {
+                if (!isDeposit && amount > _saldo(currentAccount)) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     appSnackBar(context, 'Saldo insuficiente para esta operação',
                         kind: AppFeedback.error),
@@ -413,11 +367,8 @@ class _BankAccountsScreenState extends State<BankAccountsScreen> {
                 }
                 Navigator.pop(context);
                 setState(() {
-                  if (isDeposit) {
-                    currentAccount.deposit(amount);
-                  } else {
-                    currentAccount.withdraw(amount);
-                  }
+                  // Ajuste direto no saldo informado da conta.
+                  currentAccount.balance += isDeposit ? amount : -amount;
                 });
                 _saveAccounts();
 
@@ -467,7 +418,7 @@ class _BankAccountsScreenState extends State<BankAccountsScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('De: ${sourceAccount.name} (${brl.format(sourceAccount.balance)})'),
+              Text('De: ${sourceAccount.name} (${brl.format(_saldo(sourceAccount))})'),
               const SizedBox(height: 16),
               
               // Dropdown para selecionar a conta de destino
@@ -513,7 +464,7 @@ class _BankAccountsScreenState extends State<BankAccountsScreen> {
                 
                 if (amount != null && amount > 0 && destinationAccount != null) {
                   // Verificar se há saldo suficiente
-                  if (amount > sourceAccount.balance) {
+                  if (amount > _saldo(sourceAccount)) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       appSnackBar(context, 'Saldo insuficiente para esta transferência',
                           kind: AppFeedback.error),
@@ -528,7 +479,8 @@ class _BankAccountsScreenState extends State<BankAccountsScreen> {
                     final destIndex = _accounts.indexWhere((a) => a.id == destinationAccount!.id);
                     
                     if (sourceIndex != -1 && destIndex != -1) {
-                      _accounts[sourceIndex].transfer(_accounts[destIndex], amount);
+                      _accounts[sourceIndex].balance -= amount;
+                      _accounts[destIndex].balance += amount;
                       _saveAccounts();
                     }
                   });
@@ -574,6 +526,8 @@ class _BankAccountsScreenState extends State<BankAccountsScreen> {
   
   @override
   Widget build(BuildContext context) {
+    // Saldo das contas depende dos lançamentos ligados.
+    Provider.of<TransactionModel?>(context);
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     
@@ -708,9 +662,9 @@ class _BankAccountsScreenState extends State<BankAccountsScreen> {
                     ),
                   ),
                   Text(
-                    brl.format(account.balance),
+                    brl.format(_saldo(account)),
                     style: AppTypography.money(tt.titleMedium?.copyWith(
-                      color: account.balance >= 0 ? cs.onSurface : app.expense,
+                      color: _saldo(account) >= 0 ? cs.onSurface : app.expense,
                     )),
                   ),
                 ],
