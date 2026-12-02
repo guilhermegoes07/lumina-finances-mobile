@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../models/app_settings.dart';
 import '../models/user_profile.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'spending_limits_screen.dart';
 import 'financial_goals_screen.dart';
 import 'bank_accounts_screen.dart';
@@ -23,6 +22,7 @@ import '../widgets/responsive.dart';
 import '../models/investment.dart';
 import '../services/session_service.dart';
 import '../widgets/user_avatar.dart';
+import '../theme/app_theme.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -32,29 +32,6 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  bool _notificationsEnabled = true;
-  
-  @override
-  void initState() {
-    super.initState();
-    _loadSettings();
-  }
-  
-  Future<void> _loadSettings() async {
-    final prefs = await SharedPreferences.getInstance();
-    setState(() {
-      _notificationsEnabled = prefs.getBool('notificationsEnabled') ?? true;
-    });
-  }
-  
-  Future<void> _toggleNotifications(bool value) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool('notificationsEnabled', value);
-    setState(() {
-      _notificationsEnabled = value;
-    });
-  }
-  
   Future<void> _saveProfileData(String name, String email, String profileType, String avatarUrl) async {
     try {
       // Grava no mesmo registro que o login lê (antes ia para uma chave
@@ -67,10 +44,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: const Text('Não foi possível salvar o perfil.'),
-            backgroundColor: Colors.red,
-          ),
+          appSnackBar(context, 'Não foi possível salvar o perfil.',
+              kind: AppFeedback.error),
         );
       }
     }
@@ -113,8 +88,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       return;
     }
 
-    messenger.showSnackBar(const SnackBar(
-        content: Text('Gerando PDF...'), duration: Duration(seconds: 2)));
+    messenger.showSnackBar(appSnackBar(context, 'Gerando PDF...',
+        duration: const Duration(seconds: 2)));
     try {
       final File file = kind == 'transactions'
           ? await PdfService.generateTransactionsReport(
@@ -129,9 +104,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
       await file.delete();
 
       messenger.clearSnackBars();
+      if (!mounted) return;
       messenger.showSnackBar(
-        SnackBar(
-          content: Text('PDF gerado: $name'),
+        appSnackBar(
+          context,
+          'PDF gerado: $name',
+          kind: AppFeedback.success,
           duration: const Duration(seconds: 8),
           action: SnackBarAction(
             label: 'Visualizar',
@@ -143,11 +121,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
       );
     } catch (_) {
       messenger.clearSnackBars();
+      if (!mounted) return;
       messenger.showSnackBar(
-        const SnackBar(
-          content: Text('Não foi possível gerar o PDF.'),
-          backgroundColor: Colors.red,
-        ),
+        appSnackBar(context, 'Não foi possível gerar o PDF.',
+            kind: AppFeedback.error),
       );
     }
   }
@@ -156,13 +133,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget build(BuildContext context) {
     final appSettings = Provider.of<AppSettings>(context);
     final userProfile = Provider.of<UserProfile>(context);
-    
+    final cs = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Configurações'),
       ),
       body: ResponsiveCenter(maxWidth: 720, child: ListView(
         children: [
+          _SectionHeader('Conta'),
           // Informações de perfil
           Padding(
             padding: const EdgeInsets.all(16.0),
@@ -176,22 +156,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     children: [
                       Text(
                         userProfile.name,
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                        ),
+                        style: tt.titleMedium,
                       ),
                       Text(
                         userProfile.email,
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: Colors.grey[600],
-                        ),
+                        style: tt.bodyMedium
+                            ?.copyWith(color: cs.onSurfaceVariant),
                       ),
                     ],
                   ),
                 ),
                 IconButton(
+                  tooltip: 'Editar perfil',
                   icon: const Icon(Icons.edit),
                   onPressed: () {
                     // Controladores para os campos de texto
@@ -213,19 +189,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
+                            Text(
                               'Editar Perfil',
-                              style: TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.bold,
-                              ),
+                              style: Theme.of(context).textTheme.titleLarge,
                             ),
                             const SizedBox(height: 16),
                             TextField(
                               controller: nameController,
                               decoration: const InputDecoration(
                                 labelText: 'Nome',
-                                border: OutlineInputBorder(),
                                 prefixIcon: Icon(Icons.person),
                               ),
                             ),
@@ -234,7 +206,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               controller: avatarController,
                               decoration: const InputDecoration(
                                 labelText: 'URL do Avatar (opcional)',
-                                border: OutlineInputBorder(),
                                 prefixIcon: Icon(Icons.image),
                                 hintText: 'https://example.com/avatar.jpg',
                               ),
@@ -251,9 +222,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                       if (newAvatarUrl.isNotEmpty &&
                                           !UserAvatar.isValidUrl(newAvatarUrl)) {
                                         ScaffoldMessenger.of(context).showSnackBar(
-                                          const SnackBar(
-                                            content: Text('Use um endereço de imagem que comece com https://'),
-                                            backgroundColor: Colors.red,
+                                          appSnackBar(
+                                            context,
+                                            'Use um endereço de imagem que comece com https://',
+                                            kind: AppFeedback.error,
                                           ),
                                         );
                                         return;
@@ -274,33 +246,30 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                         
                                         // Mostrar mensagem de sucesso
                                         ScaffoldMessenger.of(context).showSnackBar(
-                                          const SnackBar(
-                                            content: Text('Perfil atualizado com sucesso!'),
-                                            duration: Duration(seconds: 2),
+                                          appSnackBar(
+                                            context,
+                                            'Perfil atualizado com sucesso!',
+                                            kind: AppFeedback.success,
+                                            duration: const Duration(seconds: 2),
                                           ),
                                         );
                                       } else {
                                         // Mostrar erro se o nome estiver vazio
                                         ScaffoldMessenger.of(context).showSnackBar(
-                                          const SnackBar(
-                                            content: Text('O nome não pode ficar vazio'),
-                                            backgroundColor: Colors.red,
+                                          appSnackBar(
+                                            context,
+                                            'O nome não pode ficar vazio',
+                                            kind: AppFeedback.error,
                                           ),
                                         );
                                       }
                                     },
-                                    style: ElevatedButton.styleFrom(
-                                      padding: const EdgeInsets.symmetric(vertical: 16),
-                                    ),
                                     child: const Text('Salvar'),
                                   ),
                                 ),
                                 const SizedBox(width: 12),
                                 OutlinedButton(
                                   onPressed: () => Navigator.pop(context),
-                                  style: OutlinedButton.styleFrom(
-                                    padding: const EdgeInsets.symmetric(vertical: 16),
-                                  ),
                                   child: const Text('Cancelar'),
                                 ),
                               ],
@@ -317,6 +286,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           
           const Divider(),
+
+          // Contas Bancárias
+          ListTile(
+            leading: const Icon(Icons.account_balance),
+            title: const Text('Contas Bancárias'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const BankAccountsScreen(),
+                ),
+              );
+            },
+          ),
           
           // Limites de Gastos
           ListTile(
@@ -349,19 +333,88 @@ class _SettingsScreenState extends State<SettingsScreen> {
             },
           ),
           
-          // Contas Bancárias
+          // Exportar Dados
           ListTile(
-            leading: const Icon(Icons.account_balance),
-            title: const Text('Contas Bancárias'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const BankAccountsScreen(),
+            leading: const Icon(Icons.file_download_outlined),
+            title: const Text('Exportar Dados'),
+            subtitle: const Text('Gerar relatório em PDF'),
+            onTap: _exportPdf,
+          ),
+          
+          _SectionHeader('Preferências'),
+          // Tema: Sistema / Claro / Escuro
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.lg,
+              vertical: AppSpacing.sm,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      Theme.of(context).brightness == Brightness.dark
+                          ? Icons.dark_mode
+                          : Icons.light_mode,
+                      color: cs.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: AppSpacing.lg),
+                    Text('Tema', style: tt.bodyLarge),
+                  ],
                 ),
-              );
-            },
+                const SizedBox(height: AppSpacing.sm),
+                SizedBox(
+                  width: double.infinity,
+                  child: SegmentedButton<ThemeMode>(
+                    segments: const [
+                      ButtonSegment(
+                        value: ThemeMode.system,
+                        label: Text('Sistema'),
+                        icon: Icon(Icons.brightness_auto),
+                      ),
+                      ButtonSegment(
+                        value: ThemeMode.light,
+                        label: Text('Claro'),
+                        icon: Icon(Icons.light_mode),
+                      ),
+                      ButtonSegment(
+                        value: ThemeMode.dark,
+                        label: Text('Escuro'),
+                        icon: Icon(Icons.dark_mode),
+                      ),
+                    ],
+                    selected: {appSettings.themeMode},
+                    showSelectedIcon: false,
+                    onSelectionChanged: (sel) =>
+                        appSettings.setThemeMode(sel.first),
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          // Notificações (ainda não implementadas)
+          const SwitchListTile(
+            secondary: Icon(Icons.notifications_outlined),
+            title: Text('Notificações'),
+            subtitle: Text('Em breve'),
+            value: false,
+            onChanged: null,
+          ),
+
+          _SectionHeader('Segurança'),
+          // Segurança
+          ListTile(
+            leading: const Icon(Icons.security),
+            title: const Text('Segurança'),
+            subtitle: const Text('PIN, biometria e bloqueio do app'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                  builder: (_) => const SecuritySettingsScreen()),
+            ),
           ),
           
           // Privacidade
@@ -376,6 +429,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
           
+          _SectionHeader('Sobre'),
           // Ajuda e Suporte
           ListTile(
             leading: const Icon(Icons.help_outline),
@@ -389,12 +443,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Text(
+                      Text(
                         'Ajuda e Suporte',
-                        style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
-                        ),
+                        style: Theme.of(context).textTheme.titleLarge,
                       ),
                       const SizedBox(height: 16),
                       ListTile(
@@ -415,9 +466,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             } else {
                               if (context.mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text('Não foi possível abrir o cliente de email. Por favor, envie um email manualmente para suporte@luminafinances.com'),
-                                    duration: Duration(seconds: 5),
+                                  appSnackBar(
+                                    context,
+                                    'Não foi possível abrir o cliente de email. Por favor, envie um email manualmente para suporte@luminafinances.com',
+                                    kind: AppFeedback.warning,
+                                    duration: const Duration(seconds: 5),
                                   ),
                                 );
                               }
@@ -425,9 +478,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           } catch (e) {
                             if (context.mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: const Text('Não foi possível abrir o e-mail.'),
-                                  backgroundColor: Colors.red,
+                                appSnackBar(
+                                  context,
+                                  'Não foi possível abrir o e-mail.',
+                                  kind: AppFeedback.error,
                                 ),
                               );
                             }
@@ -451,19 +505,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   children: [
                                     Text(
                                       'Como adicionar uma transação?',
-                                      style: TextStyle(fontWeight: FontWeight.bold),
+                                      style: TextStyle(fontWeight: FontWeight.w700),
                                     ),
                                     Text('Toque no botão "+" na tela principal e preencha os detalhes da transação.'),
                                     SizedBox(height: 12),
                                     Text(
                                       'Como criar uma meta financeira?',
-                                      style: TextStyle(fontWeight: FontWeight.bold),
+                                      style: TextStyle(fontWeight: FontWeight.w700),
                                     ),
                                     Text('Acesse a seção "Objetivos Financeiros" e toque no botão "+" para adicionar uma nova meta.'),
                                     SizedBox(height: 12),
                                     Text(
                                       'Posso exportar meus dados?',
-                                      style: TextStyle(fontWeight: FontWeight.bold),
+                                      style: TextStyle(fontWeight: FontWeight.w700),
                                     ),
                                     Text('Sim. Em "Relatórios" > "Gerenciar Extrato" você salva ou compartilha suas transações, e em "Configurações" > "Exportar Dados" gera um relatório em PDF.'),
                                   ],
@@ -531,105 +585,100 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           
           const Divider(),
-          
-          // Modo Escuro
-          SwitchListTile(
-            secondary: Icon(
-              appSettings.isDarkMode
-                  ? Icons.dark_mode
-                  : Icons.light_mode,
-            ),
-            title: const Text('Modo Escuro'),
-            value: appSettings.isDarkMode,
-            onChanged: (value) {
-              appSettings.toggleDarkMode();
-            },
-          ),
-          
-          // Notificações
-          SwitchListTile(
-            secondary: const Icon(Icons.notifications_outlined),
-            title: const Text('Notificações'),
-            subtitle: const Text('Receber alertas de gastos e lembretes'),
-            value: _notificationsEnabled,
-            onChanged: _toggleNotifications,
-          ),
-          
-          // Exportar Dados
-          ListTile(
-            leading: const Icon(Icons.file_download_outlined),
-            title: const Text('Exportar Dados'),
-            subtitle: const Text('Gerar relatório em PDF'),
-            onTap: _exportPdf,
-          ),
-          
-          // Segurança
-          ListTile(
-            leading: const Icon(Icons.security),
-            title: const Text('Segurança'),
-            subtitle: const Text('PIN, biometria e bloqueio do app'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                  builder: (_) => const SecuritySettingsScreen()),
-            ),
-          ),
-          
-          const Divider(),
-          
+
           // Botão de Sair
           Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: ElevatedButton(
-              onPressed: () async {
-                // Captura tudo que depende do context antes do primeiro await.
-                final navigator = Navigator.of(context);
-                final messenger = ScaffoldMessenger.of(context);
-                try {
-                  // Encerra a sessão e limpa os dados de TODOS os models
-                  // (transações, metas, carteira e perfil).
-                  await SessionService.logout(
-                    transactions: Provider.of<TransactionModel>(context, listen: false),
-                    goals: Provider.of<FinancialGoalModel>(context, listen: false),
-                    investments: Provider.of<InvestmentModel>(context, listen: false),
-                    profile: Provider.of<UserProfile>(context, listen: false),
-                  );
-
-                  // Forçar navegação para a tela de boas-vindas
-                  navigator.pushAndRemoveUntil(
-                    MaterialPageRoute(builder: (context) => const WelcomeScreen()),
-                      (route) => false,
-                    );
-                } catch (e) {
-                  messenger.showSnackBar(
-                    const SnackBar(content: Text('Não foi possível sair. Tente novamente.')),
-                  );
-                }
-              },
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: ElevatedButton.icon(
+              onPressed: () => _confirmSignOut(context),
               style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.red,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
+                backgroundColor: cs.error,
+                foregroundColor: cs.onError,
               ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(Icons.logout),
-                  const SizedBox(width: 8),
-                  const Text(
-                    'Sair',
-                    style: TextStyle(fontSize: 16),
-                  ),
-                ],
-              ),
+              icon: const Icon(Icons.logout),
+              label: const Text('Sair'),
             ),
           ),
         ],
       )),
+    );
+  }
+
+  Future<void> _confirmSignOut(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Sair da conta?'),
+        content: const Text(
+            'Você precisará entrar de novo com e-mail e senha para ver seus dados.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancelar'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            style: TextButton.styleFrom(
+                foregroundColor: Theme.of(dialogContext).colorScheme.error),
+            child: const Text('Sair'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    await _signOut(context);
+  }
+
+  Future<void> _signOut(BuildContext context) async {
+    // Captura tudo que depende do context antes do primeiro await.
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final navContext = navigator.context;
+    try {
+      // Encerra a sessão e limpa os dados de TODOS os models
+      // (transações, metas, carteira e perfil).
+      await SessionService.logout(
+        transactions: Provider.of<TransactionModel>(context, listen: false),
+        goals: Provider.of<FinancialGoalModel>(context, listen: false),
+        investments: Provider.of<InvestmentModel>(context, listen: false),
+        profile: Provider.of<UserProfile>(context, listen: false),
+      );
+
+      // Forçar navegação para a tela de boas-vindas
+      navigator.pushAndRemoveUntil(
+        MaterialPageRoute(builder: (context) => const WelcomeScreen()),
+        (route) => false,
+      );
+    } catch (e) {
+      messenger.showSnackBar(
+        appSnackBar(navContext, 'Não foi possível sair. Tente novamente.',
+            kind: AppFeedback.error),
+      );
+    }
+  }
+}
+
+/// Cabeçalho de grupo da lista de configurações.
+class _SectionHeader extends StatelessWidget {
+  final String title;
+  const _SectionHeader(this.title);
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg, AppSpacing.lg, AppSpacing.lg, AppSpacing.xs),
+      child: Semantics(
+        header: true,
+        child: Text(
+          title,
+          style: Theme.of(context)
+              .textTheme
+              .titleSmall
+              ?.copyWith(color: cs.primary),
+        ),
+      ),
     );
   }
 }

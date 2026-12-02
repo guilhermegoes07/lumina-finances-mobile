@@ -5,6 +5,7 @@ import '../models/user_profile.dart';
 import '../security/privacy_policy.dart';
 import '../services/auth_service.dart';
 import '../widgets/responsive.dart';
+import '../theme/app_theme.dart';
 
 class LoginScreen extends StatefulWidget {
   final bool isLogin;
@@ -22,6 +23,18 @@ class _LoginScreenState extends State<LoginScreen> {
   final _passwordController = TextEditingController();
   bool _isLoading = false;
   bool _consent = false;
+  bool _obscurePassword = true;
+
+  bool get _canSubmit => !_isLoading && (widget.isLogin || _consent);
+
+  void _submit() {
+    if (!_canSubmit) return;
+    if (widget.isLogin) {
+      _loginUser();
+    } else {
+      _saveUserData();
+    }
+  }
 
   @override
   void dispose() {
@@ -48,9 +61,10 @@ class _LoginScreenState extends State<LoginScreen> {
       if (!success) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: const Text(
-                  'Já existe uma conta com este e-mail. Quer entrar?'),
+            appSnackBar(
+              context,
+              'Já existe uma conta com este e-mail. Quer entrar?',
+              kind: AppFeedback.warning,
               action: SnackBarAction(
                 label: 'Entrar',
                 onPressed: () => Navigator.of(context).pushReplacement(
@@ -81,8 +95,8 @@ class _LoginScreenState extends State<LoginScreen> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-              content: Text('Não foi possível concluir. Tente novamente.')),
+          appSnackBar(context, 'Não foi possível concluir. Tente novamente.',
+              kind: AppFeedback.error),
         );
       }
     } finally {
@@ -109,7 +123,8 @@ class _LoginScreenState extends State<LoginScreen> {
       if (!success) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('E-mail ou senha incorretos.')),
+            appSnackBar(context, 'E-mail ou senha incorretos.',
+                kind: AppFeedback.error),
           );
         }
         return;
@@ -132,8 +147,8 @@ class _LoginScreenState extends State<LoginScreen> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-              content: Text('Não foi possível concluir. Tente novamente.')),
+          appSnackBar(context, 'Não foi possível concluir. Tente novamente.',
+              kind: AppFeedback.error),
         );
       }
     } finally {
@@ -153,133 +168,126 @@ class _LoginScreenState extends State<LoginScreen> {
       ),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24.0),
+          padding: const EdgeInsets.all(AppSpacing.xl),
           child: ResponsiveCenter(
             maxWidth: 480,
             child: Form(
               key: _formKey,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (!widget.isLogin) ...[
-                    const Text(
-                      'Nome',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16,
+              child: AutofillGroup(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (!widget.isLogin) ...[
+                      TextFormField(
+                        controller: _nameController,
+                        textInputAction: TextInputAction.next,
+                        textCapitalization: TextCapitalization.words,
+                        autofillHints: const [AutofillHints.name],
+                        decoration: const InputDecoration(
+                          labelText: 'Nome',
+                          hintText: 'Como você quer ser chamado',
+                        ),
+                        validator: (value) {
+                          if (value == null || value.isEmpty) {
+                            return 'Por favor, digite seu nome';
+                          }
+                          return null;
+                        },
                       ),
-                    ),
-                    const SizedBox(height: 8),
+                      const SizedBox(height: AppSpacing.lg),
+                    ],
                     TextFormField(
-                      controller: _nameController,
+                      controller: _emailController,
+                      keyboardType: TextInputType.emailAddress,
+                      textInputAction: TextInputAction.next,
+                      autofillHints: const [AutofillHints.email],
                       decoration: const InputDecoration(
-                        hintText: 'Como você quer ser chamado',
-                        border: OutlineInputBorder(),
+                        labelText: 'E-mail',
+                        hintText: 'seu@email.com',
                       ),
                       validator: (value) {
-                        if (value == null || value.isEmpty) {
-                          return 'Por favor, digite seu nome';
+                        if (value == null || value.trim().isEmpty) {
+                          return 'Por favor, digite seu e-mail';
+                        }
+                        final emailRegex =
+                            RegExp(r'^[\w.+-]+@([\w-]+\.)+[\w-]{2,}$');
+                        if (!emailRegex.hasMatch(
+                            AuthService.normalizeEmail(value))) {
+                          return 'Por favor, digite um e-mail válido';
                         }
                         return null;
                       },
                     ),
-                    const SizedBox(height: 16),
-                  ],
-                  const Text(
-                    'E-mail',
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  TextFormField(
-                    controller: _emailController,
-                    keyboardType: TextInputType.emailAddress,
-                    decoration: const InputDecoration(
-                      hintText: 'seu@email.com',
-                      border: OutlineInputBorder(),
-                    ),
-                    validator: (value) {
-                      if (value == null || value.trim().isEmpty) {
-                        return 'Por favor, digite seu e-mail';
-                      }
-                      final emailRegex =
-                          RegExp(r'^[\w.+-]+@([\w-]+\.)+[\w-]{2,}$');
-                      if (!emailRegex.hasMatch(
-                          AuthService.normalizeEmail(value))) {
-                        return 'Por favor, digite um e-mail válido';
-                      }
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 16),
-                  const Text(
-                    'Senha',
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  TextFormField(
-                    controller: _passwordController,
-                    obscureText: true,
-                    decoration: InputDecoration(
-                      hintText: widget.isLogin
-                          ? 'Digite sua senha'
-                          : 'Mínimo de ${AuthService.minPasswordLength} caracteres',
-                      border: const OutlineInputBorder(),
-                    ),
-                    validator: (value) {
-                      if (value == null || value.isEmpty) {
-                        return 'Por favor, digite sua senha';
-                      }
-                      if (!widget.isLogin &&
-                          value.length < AuthService.minPasswordLength) {
-                        return 'A senha deve ter pelo menos '
-                            '${AuthService.minPasswordLength} caracteres';
-                      }
-                      return null;
-                    },
-                  ),
-                  if (!widget.isLogin) ...[
-                    const SizedBox(height: 24),
-                    const PrivacySummary(),
-                    const SizedBox(height: 8),
-                    ConsentCheckbox(
-                      value: _consent,
-                      onChanged: (v) => setState(() => _consent = v),
-                    ),
-                  ],
-                  const SizedBox(height: 32),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 56,
-                    child: ElevatedButton(
-                      onPressed: _isLoading || (!widget.isLogin && !_consent)
-                          ? null
-                          : () {
-                              if (widget.isLogin) {
-                                _loginUser();
-                              } else {
-                                _saveUserData();
-                              }
-                            },
-                      style: ElevatedButton.styleFrom(
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
+                    const SizedBox(height: AppSpacing.lg),
+                    TextFormField(
+                      controller: _passwordController,
+                      obscureText: _obscurePassword,
+                      textInputAction: TextInputAction.done,
+                      autofillHints: [
+                        widget.isLogin
+                            ? AutofillHints.password
+                            : AutofillHints.newPassword,
+                      ],
+                      onFieldSubmitted: (_) => _submit(),
+                      decoration: InputDecoration(
+                        labelText: 'Senha',
+                        hintText: widget.isLogin
+                            ? 'Digite sua senha'
+                            : 'Mínimo de ${AuthService.minPasswordLength} caracteres',
+                        suffixIcon: IconButton(
+                          tooltip: _obscurePassword
+                              ? 'Mostrar senha'
+                              : 'Ocultar senha',
+                          icon: Icon(_obscurePassword
+                              ? Icons.visibility_outlined
+                              : Icons.visibility_off_outlined),
+                          onPressed: () => setState(
+                              () => _obscurePassword = !_obscurePassword),
                         ),
                       ),
-                      child: _isLoading
-                          ? const CircularProgressIndicator()
-                          : Text(
-                              widget.isLogin ? 'Entrar' : 'Criar Conta',
-                              style: const TextStyle(fontSize: 16),
-                            ),
+                      validator: (value) {
+                        if (value == null || value.isEmpty) {
+                          return 'Por favor, digite sua senha';
+                        }
+                        if (!widget.isLogin &&
+                            value.length < AuthService.minPasswordLength) {
+                          return 'A senha deve ter pelo menos '
+                              '${AuthService.minPasswordLength} caracteres';
+                        }
+                        return null;
+                      },
                     ),
-                  ),
-                ],
+                    if (!widget.isLogin) ...[
+                      const SizedBox(height: AppSpacing.xl),
+                      const PrivacySummary(),
+                      const SizedBox(height: AppSpacing.sm),
+                      ConsentCheckbox(
+                        value: _consent,
+                        onChanged: (v) => setState(() => _consent = v),
+                      ),
+                    ],
+                    const SizedBox(height: AppSpacing.xxl),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton(
+                        onPressed: _canSubmit ? _submit : null,
+                        child: _isLoading
+                            ? SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurface
+                                      .withValues(alpha: 0.38),
+                                ),
+                              )
+                            : Text(widget.isLogin ? 'Entrar' : 'Criar Conta'),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

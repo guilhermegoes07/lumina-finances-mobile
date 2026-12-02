@@ -223,7 +223,6 @@ class _PinDialogState extends State<_PinDialog> {
             maxLength: 6,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
             decoration: InputDecoration(
-              border: const OutlineInputBorder(),
               errorText: _error,
             ),
             onSubmitted: (_) => _submit(),

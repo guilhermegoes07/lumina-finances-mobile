@@ -162,7 +162,6 @@ class _LockScreenState extends State<LockScreen> {
                                 FilteringTextInputFormatter.digitsOnly
                               ],
                               decoration: const InputDecoration(
-                                border: OutlineInputBorder(),
                                 counterText: '',
                               ),
                               onSubmitted: (_) => _submitPin(),
@@ -176,9 +175,7 @@ class _LockScreenState extends State<LockScreen> {
                               controller: _password,
                               autofocus: true,
                               obscureText: true,
-                              decoration: const InputDecoration(
-                                border: OutlineInputBorder(),
-                              ),
+                              textInputAction: TextInputAction.done,
                               onSubmitted: (_) => _submitPassword(),
                             ),
                           ],
@@ -186,13 +183,12 @@ class _LockScreenState extends State<LockScreen> {
                             const SizedBox(height: 8),
                             Text(_error!,
                                 textAlign: TextAlign.center,
-                                style:
-                                    TextStyle(color: theme.colorScheme.error)),
+                                style: theme.textTheme.bodyMedium
+                                    ?.copyWith(color: theme.colorScheme.error)),
                           ],
                           const SizedBox(height: 16),
                           SizedBox(
                             width: double.infinity,
-                            height: 48,
                             child: ElevatedButton(
                               key: LockScreenKeys.unlock,
                               onPressed: _busy
