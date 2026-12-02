@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../widgets/opening_balance_dialog.dart';
 import 'import/batch_entry_screen.dart';
+import 'import/import_screen.dart';
+import '../import/import_service.dart';
 import 'import/import_history_screen.dart';
 import '../models/bank_account_model.dart';
 import '../models/app_settings.dart';
@@ -316,7 +318,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
             onTap: () => showOpeningBalanceDialog(context),
           ),
 
-          // Histórico: lançar vários e importações
+          // Histórico: importar extrato, lançar vários e importações
+          ListTile(
+            leading: const Icon(Icons.upload_file),
+            title: const Text('Importar extrato'),
+            subtitle: const Text('OFX, CSV, PDF ou foto, lido no aparelho'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                  builder: (_) => ImportScreen(
+                      service: appImportService(),
+                      photoPicker: appPhotoPicker)),
+            ),
+          ),
           ListTile(
             leading: const Icon(Icons.playlist_add),
             title: const Text('Lançar vários'),
