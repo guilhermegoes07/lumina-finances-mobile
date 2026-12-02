@@ -36,11 +36,12 @@ class BankAccountModel extends ChangeNotifier {
     final epoch = AuthService.sessionEpoch.value;
     final hoje = dateOnly(today ?? DateTime.now());
     List<BankAccount> lidas = [];
+    var falhou = false;
     try {
       final raw = await _repo.readUserList(_storeName);
       lidas = raw.map((j) => BankAccount.fromJson(jsonDecode(j))).toList();
     } on SecureStoreException {
-      lidas = [];
+      falhou = true;
     }
     var migrou = false;
     for (final a in lidas) {
@@ -52,11 +53,23 @@ class BankAccountModel extends ChangeNotifier {
     if (AuthService.sessionEpoch.value != epoch) return;
     _accounts = lidas;
     _loaded = true;
+    _readFailed = falhou;
     if (migrou) await _save();
     notifyListeners();
   }
 
-  Future<void> _save() => _repo.writeUserList(
+  /// A lista gravada não pôde ser decifrada: gravar apagaria as contas.
+  bool _readFailed = false;
+  bool get readFailed => _readFailed;
+
+  Future<void> _save() async {
+    if (_readFailed) {
+      throw const SecureStoreException('bankAccounts');
+    }
+    await _writeAll();
+  }
+
+  Future<void> _writeAll() => _repo.writeUserList(
       _storeName, _accounts.map((a) => jsonEncode(a.toJson())).toList());
 
   Future<void> add(BankAccount account) async {
@@ -90,6 +103,7 @@ class BankAccountModel extends ChangeNotifier {
   void reset() {
     _accounts = [];
     _loaded = false;
+    _readFailed = false;
     notifyListeners();
   }
 
@@ -101,6 +115,16 @@ class BankAccountModel extends ChangeNotifier {
     final desde = account.balanceDate == null
         ? null
         : dateOnly(account.balanceDate!);
+    if (desde != null && limite.isBefore(desde)) {
+      // Antes da data do saldo: volta desfazendo o que saiu/entrou entre o
+      // fim de [limite] e o começo de [desde].
+      return transactions
+          .where((t) =>
+              t.accountId == account.id &&
+              dateOnly(t.date).isAfter(limite) &&
+              dateOnly(t.date).isBefore(desde))
+          .fold(account.balance, (sum, t) => sum - t.signedAmount);
+    }
     return transactions
         .where((t) =>
             t.accountId == account.id &&

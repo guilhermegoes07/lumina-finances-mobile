@@ -57,6 +57,9 @@ class _SpendingLimitsScreenState extends State<SpendingLimitsScreen> {
   final _amountController = TextEditingController();
   bool _isLoading = true;
 
+  /// Limites gravados ilegíveis: salvar apagaria os que existem.
+  bool _readFailed = false;
+
   Future<String?> _getUserKey() =>
       UserDataRepository.instance.userKey('spendingLimits');
 
@@ -89,7 +92,9 @@ class _SpendingLimitsScreenState extends State<SpendingLimitsScreen> {
       final limitsJson =
           await UserDataRepository.instance.readList(key) ?? [];
       _limits = limitsJson.map((json) => SpendingLimit.fromJson(jsonDecode(json))).toList();
+      _readFailed = false;
     } catch (e) {
+      _readFailed = true;
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           appSnackBar(context, 'Não foi possível carregar os limites.',
@@ -108,6 +113,7 @@ class _SpendingLimitsScreenState extends State<SpendingLimitsScreen> {
 
   Future<void> _saveLimits() async {
     try {
+      if (_readFailed) throw StateError('limites ilegíveis');
       final key = await _getUserKey();
       if (key == null) return;
       final limitsJson = _limits

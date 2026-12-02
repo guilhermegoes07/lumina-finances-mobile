@@ -14,6 +14,31 @@ abstract class RecurrenceStateStore {
 /// por isso uma ocorrência excluída não volta. Desligar "recorrente" no modelo
 /// para as próximas.
 class RecurrenceService {
+  /// Recorrentes que formam a mesma série (mesmo título, valor, categoria,
+  /// tipo e frequência) viram um modelo só: o mais recente. Versões antigas
+  /// do app não geravam nada, e muita gente marcava "recorrente" em cada
+  /// aluguel digitado à mão; sem isso, cada um viraria uma série paralela.
+  static List<Transaction> seriesTemplates(Iterable<Transaction> transactions) {
+    final porSerie = <String, Transaction>{};
+    for (final t in transactions) {
+      if (!t.isRecurring || t.id == null) continue;
+      final k = [
+        t.title.trim().toLowerCase(),
+        (t.amount * 100).round(),
+        t.category,
+        t.type,
+        t.recurrenceFrequency,
+      ].join('|');
+      final atual = porSerie[k];
+      if (atual == null ||
+          t.date.isAfter(atual.date) ||
+          (t.date == atual.date && t.id! > atual.id!)) {
+        porSerie[k] = t;
+      }
+    }
+    return porSerie.values.toList();
+  }
+
   /// Limite por modelo e por execução (evita gerar milhares de diárias).
   static const maxPerRun = 400;
 
@@ -79,8 +104,7 @@ class RecurrenceService {
     final hoje = DateTime(today.year, today.month, today.day);
     final horizon = DateTime(hoje.year, hoje.month + months + 1, 0);
     final out = <Transaction>[];
-    for (final t in transactions) {
-      if (!t.isRecurring || t.id == null) continue;
+    for (final t in seriesTemplates(transactions)) {
       final last = state['${t.id}'] == null
           ? null
           : DateTime.tryParse(state['${t.id}']!);
@@ -111,8 +135,7 @@ class RecurrenceService {
     final novas = <Transaction>[];
     var changed = false;
 
-    for (final t in model.transactions) {
-      if (!t.isRecurring || t.id == null) continue;
+    for (final t in seriesTemplates(model.transactions)) {
       final key = '${t.id}';
       final last = state[key] == null ? null : DateTime.tryParse(state[key]!);
       final dates = dueDates(t.date, t.recurrenceFrequency, last, today);

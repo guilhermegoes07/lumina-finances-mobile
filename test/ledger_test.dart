@@ -304,9 +304,12 @@ void main() {
     test('recorrência gera o que venceu e não duplica ao reabrir', () async {
       final hoje = DateTime.now();
       final inicio = DateTime(hoje.year, hoje.month - 2, 1);
-      final m = await abrir([
-        _t(inicio, 100, id: 1, recurring: true, title: 'Academia'),
-      ]);
+      // App já em uso (1ª abertura grava o estado), depois o usuário cria
+      // um recorrente com data de 2 meses atrás.
+      final m = await abrir([]);
+      expect(await m.runRecurrence(), 0);
+      await m.addTransaction(
+          _t(inicio, 100, recurring: true, title: 'Academia'));
       expect(await m.runRecurrence(), 2);
       final reaberto = TransactionModel();
       await reaberto.loadTransactions();

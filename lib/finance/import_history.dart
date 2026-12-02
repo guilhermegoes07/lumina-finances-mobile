@@ -20,6 +20,15 @@ class ImportBatch {
   final DateTime? firstDate;
   final DateTime? lastDate;
 
+  /// A importação moveu o saldo inicial: valor anterior (JSON do
+  /// OpeningBalance; null = não havia) para restaurar ao desfazer.
+  final bool openingChanged;
+  final Object? openingBefore;
+
+  /// Ajuste feito no saldo informado da conta (para desfazer).
+  final String? adjustedAccountId;
+  final double accountDelta;
+
   ImportBatch({
     String? id,
     DateTime? createdAt,
@@ -30,6 +39,10 @@ class ImportBatch {
     this.bankId,
     this.firstDate,
     this.lastDate,
+    this.openingChanged = false,
+    this.openingBefore,
+    this.adjustedAccountId,
+    this.accountDelta = 0,
   })  : id = id ?? newBatchId(),
         createdAt = createdAt ?? DateTime.now();
 
@@ -49,7 +62,33 @@ class ImportBatch {
         if (bankId != null) 'bankId': bankId,
         if (firstDate != null) 'firstDate': firstDate!.toIso8601String(),
         if (lastDate != null) 'lastDate': lastDate!.toIso8601String(),
+        if (openingChanged) 'openingChanged': true,
+        if (openingChanged) 'openingBefore': openingBefore,
+        if (adjustedAccountId != null) 'adjustedAccountId': adjustedAccountId,
+        if (adjustedAccountId != null) 'accountDelta': accountDelta,
       };
+
+  ImportBatch copyWith({
+    bool? openingChanged,
+    Object? openingBefore,
+    String? adjustedAccountId,
+    double? accountDelta,
+  }) =>
+      ImportBatch(
+        id: id,
+        createdAt: createdAt,
+        source: source,
+        label: label,
+        count: count,
+        accountId: accountId,
+        bankId: bankId,
+        firstDate: firstDate,
+        lastDate: lastDate,
+        openingChanged: openingChanged ?? this.openingChanged,
+        openingBefore: openingBefore ?? this.openingBefore,
+        adjustedAccountId: adjustedAccountId ?? this.adjustedAccountId,
+        accountDelta: accountDelta ?? this.accountDelta,
+      );
 
   static ImportBatch? fromJson(Object? j) {
     if (j is! Map) return null;
@@ -65,6 +104,10 @@ class ImportBatch {
       bankId: j['bankId'] as String?,
       firstDate: DateTime.tryParse('${j['firstDate']}'),
       lastDate: DateTime.tryParse('${j['lastDate']}'),
+      openingChanged: j['openingChanged'] == true,
+      openingBefore: j['openingBefore'],
+      adjustedAccountId: j['adjustedAccountId'] as String?,
+      accountDelta: (j['accountDelta'] as num?)?.toDouble() ?? 0,
     );
   }
 }
@@ -92,6 +135,10 @@ class ImportHistory {
 
   static Future<void> add(ImportBatch batch) async =>
       _save([batch, ...await load()]);
+
+  static Future<void> update(ImportBatch batch) async => _save([
+        for (final b in await load()) b.id == batch.id ? batch : b,
+      ]);
 
   static Future<void> remove(String id) async =>
       _save((await load()).where((b) => b.id != id).toList());

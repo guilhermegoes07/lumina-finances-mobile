@@ -94,16 +94,45 @@ class _ImportReviewScreenState extends State<ImportReviewScreen> {
     if (!mounted) return;
     final existentes =
         Provider.of<TransactionModel>(context, listen: false).transactions;
+    // Índice por dia: compara cada linha só com lançamentos de ±1 dia.
+    final porDia = <int, List<Transaction>>{};
+    int dia(DateTime d) => DateTime.utc(d.year, d.month, d.day)
+        .millisecondsSinceEpoch ~/ 86400000;
+    for (final t in existentes) {
+      (porDia[dia(t.date)] ??= []).add(t);
+    }
+    final fitids = existentes.map((t) => t.externalId).whereType<String>().toSet();
+    final parcelas = existentes.where((t) => t.source == 'installment').toList();
+
+    bool duplicada(ParsedEntry e) {
+      if (e.externalId != null && fitids.contains(e.externalId)) return true;
+      final d = dia(e.date);
+      for (final t in [...?porDia[d - 1], ...?porDia[d], ...?porDia[d + 1]]) {
+        if (widget.hooks.isDuplicate(e, t)) return true;
+      }
+      // Parcela que o app já criou numa importação anterior (a data da
+      // linha pode ser a da compra original).
+      if (e.installment != null && e.installments != null) {
+        final marca = '(${e.installment}/${e.installments})';
+        return parcelas.any((t) =>
+            t.title.contains(marca) &&
+            (t.amount - e.amount.abs()).abs() < 0.005);
+      }
+      return false;
+    }
+
+    final cartao = _s.kind == StatementKind.creditCard;
+    final pagamento = RegExp(r'pagamento|pgto', caseSensitive: false);
     setState(() {
       _linhas = [
         for (final e in _s.entries)
           _Linha(
             e,
             categoria: _sugerir(e),
-            duplicada: existentes.any((t) =>
-                (e.externalId != null && t.externalId == e.externalId) ||
-                widget.hooks.isDuplicate(e, t)),
-          ),
+            duplicada: duplicada(e),
+          )..selecionada = !duplicada(e) &&
+              // Pagamento da fatura é transferência da conta, não entrada.
+              !(cartao && e.isIncome && pagamento.hasMatch(e.description)),
       ];
       _pronto = true;
     });
@@ -212,6 +241,25 @@ class _ImportReviewScreenState extends State<ImportReviewScreen> {
     }
   }
 
+  /// Parcelas seguintes. Se a fatura imprime a data da compra original, as
+  /// parcelas calculadas a partir dela cairiam no passado (e entrariam no
+  /// saldo de hoje): empurra a série para depois do fim da fatura.
+  List<ParsedEntry> _parcelasFuturas(ParsedEntry e) {
+    final ps = widget.hooks.futureInstallments(e);
+    final ref = _s.dueDate ?? _s.periodEnd;
+    if (ps.isEmpty || ref == null || ps.first.date.isAfter(ref)) return ps;
+    var meses = 0;
+    DateTime mover(DateTime d, int m) {
+      final alvo = DateTime(d.year, d.month + m, 1);
+      final ultimo = DateTime(alvo.year, alvo.month + 1, 0).day;
+      return DateTime(alvo.year, alvo.month, d.day > ultimo ? ultimo : d.day);
+    }
+    while (!mover(ps.first.date, meses).isAfter(ref) && meses < 600) {
+      meses++;
+    }
+    return [for (final p in ps) p.copyWith(date: mover(p.date, meses))];
+  }
+
   Future<void> _importar() async {
     final escolhidas = _linhas.where((l) => l.selecionada).toList();
     if (escolhidas.isEmpty) return;
@@ -236,7 +284,7 @@ class _ImportReviewScreenState extends State<ImportReviewScreen> {
     for (final l in escolhidas) {
       itens.add(paraTransacao(l.entry, l.categoria, 'import'));
       if (_parcelas && l.entry.installment != null) {
-        for (final p in widget.hooks.futureInstallments(l.entry)) {
+        for (final p in _parcelasFuturas(l.entry)) {
           itens.add(paraTransacao(p, l.categoria, 'installment'));
         }
       }
@@ -260,8 +308,9 @@ class _ImportReviewScreenState extends State<ImportReviewScreen> {
       lastDate: datas.last,
     );
     final n = await model.addTransactions(itens, importBatchId: lote.id);
+    ImportBatch? registro;
     if (n > 0) {
-      await ImportHistory.add(ImportBatch(
+      registro = ImportBatch(
         id: lote.id,
         source: lote.source,
         label: lote.label,
@@ -270,7 +319,8 @@ class _ImportReviewScreenState extends State<ImportReviewScreen> {
         bankId: lote.bankId,
         firstDate: lote.firstDate,
         lastDate: lote.lastDate,
-      ));
+      );
+      await ImportHistory.add(registro);
     }
     if (!mounted) return;
 
@@ -302,6 +352,11 @@ class _ImportReviewScreenState extends State<ImportReviewScreen> {
         final l = model.ledger();
         await model.setOpeningBalance(OpeningBalance(
             amount: l.rebasedOpeningAmount(maisAntiga), date: maisAntiga));
+        if (registro != null) {
+          registro = registro.copyWith(
+              openingChanged: true, openingBefore: aberturaAntes.toJson());
+          await ImportHistory.update(registro);
+        }
       }
     }
 
@@ -336,6 +391,11 @@ class _ImportReviewScreenState extends State<ImportReviewScreen> {
         );
         if (ajustar == true) {
           await contas!.update(conta.copyWith(balance: conta.balance + dif));
+          if (registro != null) {
+            registro = registro.copyWith(
+                adjustedAccountId: conta.id, accountDelta: dif);
+            await ImportHistory.update(registro);
+          }
         }
       }
     }

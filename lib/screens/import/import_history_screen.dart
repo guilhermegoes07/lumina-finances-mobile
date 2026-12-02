@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../finance/import_history.dart';
+import '../../finance/ledger.dart';
 import '../../models/bank_account_model.dart';
 import '../../models/transaction.dart';
 import '../../theme/app_theme.dart';
@@ -62,7 +63,17 @@ class _ImportHistoryScreenState extends State<ImportHistoryScreen> {
     );
     if (ok != true || !mounted) return;
     final model = Provider.of<TransactionModel>(context, listen: false);
+    final contas = Provider.of<BankAccountModel?>(context, listen: false);
     final n = await model.deleteBatch(b.id);
+    // Volta também o que a importação ajustou.
+    if (b.openingChanged) {
+      await model.setOpeningBalance(OpeningBalance.fromJson(b.openingBefore));
+    }
+    final conta = contas?.byId(b.adjustedAccountId);
+    if (conta != null && b.accountDelta != 0) {
+      await contas!.update(
+          conta.copyWith(balance: conta.balance - b.accountDelta));
+    }
     await ImportHistory.remove(b.id);
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(appSnackBar(

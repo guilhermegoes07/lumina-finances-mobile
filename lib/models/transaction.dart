@@ -188,6 +188,10 @@ class TransactionModel extends ChangeNotifier {
 
   OpeningBalance? _opening;
   Map<String, String> _recurrenceState = {};
+  bool _recurrenceStateSaved = false;
+
+  static String _isoDate(DateTime d) =>
+      dateOnly(d).toIso8601String().substring(0, 10);
 
   OpeningBalance? get openingBalance => _opening;
 
@@ -216,6 +220,22 @@ class TransactionModel extends ChangeNotifier {
 
   /// Cria as ocorrências recorrentes que venceram até hoje (sem duplicar).
   Future<int> runRecurrence({DateTime? now}) async {
+    if (!_recurrenceStateSaved) {
+      // Primeira vez com o motor ligado (usuário vindo de versão que não
+      // gerava nada): recorrentes existentes passam a valer de hoje em diante,
+      // sem criar lançamentos retroativos.
+      final hoje = dateOnly(now ?? DateTime.now());
+      final iso = hoje.toIso8601String().substring(0, 10);
+      final inicial = {
+        for (final t in RecurrenceService.seriesTemplates(_transactions))
+          '${t.id}': t.date.isAfter(hoje) ? _isoDate(t.date) : iso,
+      };
+      if (await _repo.writeUserJson(_recurrenceName, inicial)) {
+        _recurrenceStateSaved = true;
+        _setRecurrenceState(inicial);
+      }
+      return 0;
+    }
     final added = await RecurrenceService.generate(
         this, _RepoRecurrenceStore(this),
         now: now);
@@ -224,6 +244,7 @@ class TransactionModel extends ChangeNotifier {
 
   void _setRecurrenceState(Map<String, String> state) {
     _recurrenceState = Map.of(state);
+    _recurrenceStateSaved = true;
     notifyListeners();
   }
 
@@ -241,6 +262,7 @@ class TransactionModel extends ChangeNotifier {
     model._readFailed = false;
     model._opening = null;
     model._recurrenceState = {};
+    model._recurrenceStateSaved = false;
     model.notifyListeners();
   }
 
@@ -264,12 +286,14 @@ class TransactionModel extends ChangeNotifier {
     // Se a sessão mudar (logout/login) durante a leitura, o resultado é de
     // outro usuário e é descartado.
     final epoch = AuthService.sessionEpoch.value;
+    final writesAtStart = _writes;
     final key = await _repo.userKey(_storeName);
     List<Transaction> loaded = [];
     var failed = false;
     var needsIds = false;
     OpeningBalance? opening;
     Map<String, String> recState = {};
+    var recSaved = false;
     if (key != null) {
       try {
         loaded = (await _repo.readList(key) ?? [])
@@ -278,17 +302,22 @@ class TransactionModel extends ChangeNotifier {
       } on SecureStoreException {
         failed = true;
       }
-      // Lançamentos de versões antigas sem id ganham um (uma vez).
-      if (loaded.any((t) => t.id == null)) {
+      // Lançamentos sem id (versões antigas) ou com id repetido ganham um
+      // id novo (uma vez): apagar por id não pode levar dois de uma vez.
+      final vistos = <int>{};
+      if (loaded.any((t) => t.id == null || !vistos.add(t.id!))) {
         var nextId = _maxId(loaded) + 1;
+        final usados = <int>{};
         loaded = [
-          for (final t in loaded) t.id == null ? _withId(t, nextId++) : t,
+          for (final t in loaded)
+            (t.id == null || !usados.add(t.id!)) ? _withId(t, nextId++) : t,
         ];
         needsIds = true;
       }
       try {
         opening = OpeningBalance.fromJson(await _repo.readUserJson(_openingName));
         final raw = await _repo.readUserJson(_recurrenceName);
+        recSaved = raw != null;
         if (raw is Map) {
           recState = raw.map((k, v) => MapEntry('$k', '$v'));
         }
@@ -297,11 +326,14 @@ class TransactionModel extends ChangeNotifier {
       }
     }
     if (AuthService.sessionEpoch.value != epoch) return;
+    // Gravou-se algo enquanto lia: a memória já está mais nova que o lido.
+    if (_writes != writesAtStart && key == _loadedKey) return;
     _transactions = loaded;
     _loadedKey = key;
     _readFailed = failed;
     _opening = opening;
     _recurrenceState = recState;
+    _recurrenceStateSaved = recSaved;
     if (needsIds && key != null) await _persist(key);
     notifyListeners();
   }
@@ -318,7 +350,12 @@ class TransactionModel extends ChangeNotifier {
   Future<void> _persist(String key) => _repo.writeList(
       key, _transactions.map((t) => jsonEncode(t.toMap())).toList());
 
+  /// Conta as gravações: uma leitura que começou antes de uma gravação é
+  /// descartada (senão traria de volta a lista antiga).
+  int _writes = 0;
+
   Future<void> _commit(String key, List<Transaction> next) async {
+    _writes++;
     _transactions = next;
     await _persist(key);
     notifyListeners();
@@ -364,13 +401,13 @@ class TransactionModel extends ChangeNotifier {
     final now = DateTime.now();
     final novos = <Transaction>[];
     for (final t in items) {
+      // Compara só com o que já estava gravado: dois gastos iguais no mesmo
+      // extrato (dois cafés no mesmo dia) são dois gastos de verdade.
       final ext = t.externalId;
-      if (!dedupe) {
-        // sem checagem
-      } else if (ext != null) {
-        if (!externalIds.add(ext)) continue;
-      } else if (!existing.add(_signature(t))) {
-        continue;
+      if (dedupe) {
+        if (ext != null ? externalIds.contains(ext) : existing.contains(_signature(t))) {
+          continue;
+        }
       }
       novos.add(t.copyWith(
         id: nextId++,
@@ -408,6 +445,13 @@ class TransactionModel extends ChangeNotifier {
     if (key == null) return;
     final kept = _transactions.where((t) => t.id != id).toList();
     if (kept.length != _transactions.length) await _commit(key, kept);
+    // O id pode voltar a ser usado: não deixa a série antiga presa a ele.
+    if (_recurrenceState.containsKey('$id')) {
+      final novo = Map.of(_recurrenceState)..remove('$id');
+      if (await _repo.writeUserJson(_recurrenceName, novo)) {
+        _setRecurrenceState(novo);
+      }
+    }
   }
 
   List<Transaction> getTransactionsByPeriod({
