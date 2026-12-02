@@ -65,6 +65,10 @@ Future<void> _expectMigrated(SharedPreferences prefs, SecureStore s) async {
   expect(await s.readString('userProfile_$_e'), '{"name":"Ana"}');
   final users = await s.readJson('users') as List;
   expect(users.single['email'], _e);
+  // senha sha256 legada embrulhada em Argon2id; o sha256 cru some
+  expect(users.single.containsKey('passwordHash'), isFalse);
+  expect(users.single['password']['alg'], 'argon2id-wrap-sha256');
+  expect(jsonEncode(users), isNot(contains('"abc"')));
   // preferências inofensivas continuam em claro
   expect(prefs.getBool('isDarkMode'), isTrue);
   expect(prefs.getBool('pref_${_e}_notificationsEnabled'), isFalse);

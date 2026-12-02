@@ -5,6 +5,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'key_manager.dart';
+import 'password_hasher.dart';
 import 'secure_store.dart';
 import 'security_keys.dart';
 
@@ -42,8 +43,8 @@ class MigrationV1 {
     required SharedPreferences prefs,
     required SecureStore store,
     FlutterSecureStorage secure = secureStorage,
+    PasswordHasher hasher = const PasswordHasher(),
     @visibleForTesting void Function(String key)? debugAfterEncryptedWrite,
-    Future<void> Function(SecureStore store)? afterDataMoved,
   }) async {
     if ((prefs.getInt(versionKey) ?? 0) >= version) return;
 
@@ -90,9 +91,29 @@ class MigrationV1 {
       }
     }
 
-    if (afterDataMoved != null) await afterDataMoved(store);
+    await wrapLegacyPasswords(store, hasher);
 
     await prefs.setInt(versionKey, version);
+  }
+
+  /// Troca `passwordHash` (sha256 hex sem salt) por um registro
+  /// Argon2id(sha256hex) — o sha256 cru deixa de existir já no startup.
+  static Future<void> wrapLegacyPasswords(
+      SecureStore store, PasswordHasher hasher) async {
+    final raw = await store.readJson('users');
+    if (raw is! List) return;
+    var changed = false;
+    final users = <Map<String, dynamic>>[];
+    for (final u in raw.whereType<Map>()) {
+      final user = Map<String, dynamic>.from(u);
+      final legacy = user.remove('passwordHash');
+      if (legacy is String && user['password'] == null) {
+        user['password'] = await hasher.wrapLegacySha256(legacy);
+      }
+      if (legacy != null) changed = true;
+      users.add(user);
+    }
+    if (changed) await store.writeJson('users', users);
   }
 
   static Future<String?> _tryRead(SecureStore store, String k) async {

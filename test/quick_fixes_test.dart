@@ -134,10 +134,11 @@ void main() {
   group('Atalhos Entradas/Saídas do dashboard', () {
     testWidgets('abrem "Adicionar Transação", não "Editar Transação"',
         (tester) async {
-      await seedLegacyPrefs({
-        'users': '[${_user(_a)}]',
-        'loggedUserEmail': _a,
-      });
+      // A migração usa Isolate (Argon2id): precisa de tempo real.
+      await tester.runAsync(() => seedLegacyPrefs({
+            'users': '[${_user(_a)}]',
+            'loggedUserEmail': _a,
+          }));
       tester.view.physicalSize = const Size(1600, 1200);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
