@@ -52,7 +52,8 @@ class AuthService {
   }) async {
     final users = await getAllUsers();
     final user = users.firstWhere(
-      (u) => u['email'] == email && u['passwordHash'] == _hashPassword(password),
+      (u) =>
+          u['email'] == email && u['passwordHash'] == _hashPassword(password),
       orElse: () => {},
     );
     if (user.isEmpty) return false;
@@ -73,6 +74,24 @@ class AuthService {
     return users.firstWhere((u) => u['email'] == email, orElse: () => {});
   }
 
+  /// Atualiza nome, tipo de perfil e avatar do usuário logado.
+  static Future<void> updateCurrentUser({
+    String? name,
+    String? profileType,
+    String? avatarUrl,
+  }) async {
+    final prefs = await SharedPreferences.getInstance();
+    final email = prefs.getString(loggedUserKey);
+    if (email == null) return;
+    final users = await getAllUsers();
+    final i = users.indexWhere((u) => u['email'] == email);
+    if (i == -1) return;
+    if (name != null) users[i]['name'] = name;
+    if (profileType != null) users[i]['profileType'] = profileType;
+    if (avatarUrl != null) users[i]['avatarUrl'] = avatarUrl;
+    await _saveUsers(users);
+  }
+
   static Future<bool> isLoggedIn() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getString(loggedUserKey) != null;
@@ -82,4 +101,4 @@ class AuthService {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(loggedUserKey, email);
   }
-} 
+}

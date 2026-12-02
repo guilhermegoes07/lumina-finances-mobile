@@ -61,6 +61,7 @@ class _LoginScreenState extends State<LoginScreen> {
           name: user['name'] ?? '',
           email: user['email'] ?? '',
           profileType: user['profileType'] ?? 'Pessoal',
+          avatarUrl: user['avatarUrl'] ?? '',
         );
         // Limpa a pilha (welcome + login) para o dashboard não mostrar "voltar".
         Navigator.of(context).pushAndRemoveUntil(
@@ -105,6 +106,7 @@ class _LoginScreenState extends State<LoginScreen> {
           name: user['name'] ?? '',
           email: user['email'] ?? '',
           profileType: user['profileType'] ?? 'Pessoal',
+          avatarUrl: user['avatarUrl'] ?? '',
         );
         // Limpa a pilha (welcome + login) para o dashboard não mostrar "voltar".
         Navigator.of(context).pushAndRemoveUntil(
@@ -187,7 +189,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         return 'Por favor, digite seu e-mail';
                       }
                       final emailRegex =
-                          RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$');
+                          RegExp(r'^[\w.+-]+@([\w-]+\.)+[\w-]{2,}$');
                       if (!emailRegex.hasMatch(value)) {
                         return 'Por favor, digite um e-mail válido';
                       }

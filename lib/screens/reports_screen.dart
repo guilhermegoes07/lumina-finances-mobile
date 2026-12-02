@@ -346,17 +346,19 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
         if (confirmed == true) {
           // Importar transações
-          final importedTransactions = await ExportImportService.importTransactions(file);
           final transactionModel = Provider.of<TransactionModel>(context, listen: false);
-          
-          for (var transaction in importedTransactions) {
-            await transactionModel.addTransaction(transaction);
-          }
-          
-          ScaffoldMessenger.of(context).showSnackBar(
+          final messenger = ScaffoldMessenger.of(context);
+          final result = await ExportImportService.importTransactions(file);
+          final added = await transactionModel.addTransactions(result.transactions);
+          final duplicated = result.transactions.length - added;
+
+          final partes = <String>['$added importadas'];
+          if (duplicated > 0) partes.add('$duplicated já existiam');
+          if (result.skipped > 0) partes.add('${result.skipped} inválidas ignoradas');
+          messenger.showSnackBar(
             SnackBar(
-              content: Text('${importedTransactions.length} transações importadas com sucesso!'),
-              backgroundColor: Colors.green,
+              content: Text(partes.join(' · ')),
+              backgroundColor: added > 0 ? Colors.green : Colors.orange,
             ),
           );
         }

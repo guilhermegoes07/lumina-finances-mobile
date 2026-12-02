@@ -97,42 +97,86 @@ class ExportImportService {
     }
   }
 
-  /// Importa transações de um arquivo JSON
-  static Future<List<Transaction>> importTransactions(File file) async {
+  /// Importa transações de um arquivo JSON exportado pelo app.
+  static Future<ImportResult> importTransactions(File file) async {
+    if (!await file.exists()) {
+      throw const FormatException('Arquivo não encontrado');
+    }
+    return parseTransactionsJson(await file.readAsString());
+  }
+
+  /// Limite de itens por arquivo, para não travar o app com arquivo gigante.
+  static const maxImportItems = 50000;
+
+  /// Valida e converte o conteúdo de um extrato. Itens inválidos (valor não
+  /// positivo, tipo desconhecido, data ilegível) são ignorados e contados.
+  static ImportResult parseTransactionsJson(String jsonString) {
+    final dynamic data;
     try {
-      // Verificar se o arquivo existe
-      if (!await file.exists()) {
-        throw Exception('Arquivo não encontrado');
+      data = jsonDecode(jsonString);
+    } catch (_) {
+      throw const FormatException('Arquivo não é um JSON válido');
+    }
+    if (data is! Map || data['app'] != 'Lumina Finances') {
+      throw const FormatException(
+          'Arquivo não é um extrato válido do Lumina Finances');
+    }
+    final raw = data['transactions'];
+    if (raw is! List) {
+      throw const FormatException('Extrato sem lista de transações');
+    }
+    if (raw.length > maxImportItems) {
+      throw FormatException(
+          'Extrato grande demais (máximo de $maxImportItems transações)');
+    }
+
+    final result = <Transaction>[];
+    var skipped = 0;
+    for (final item in raw) {
+      final t = _parseItem(item);
+      if (t == null) {
+        skipped++;
+      } else {
+        result.add(t);
       }
-      
-      // Ler o conteúdo do arquivo
-      final jsonString = await file.readAsString();
-      final Map<String, dynamic> data = jsonDecode(jsonString);
-      
-      // Verificar se é um arquivo válido do Lumina Finances
-      if (data['app'] != 'Lumina Finances') {
-        throw Exception('Arquivo não é um extrato válido do Lumina Finances');
-      }
-      
-      // Extrair as transações
-      final List<dynamic> transactionsData = data['transactions'] ?? [];
-      
-      final List<Transaction> transactions = transactionsData.map((transactionData) {
-        return Transaction(
-          title: transactionData['title'] ?? '',
-          amount: (transactionData['amount'] ?? 0.0).toDouble(),
-          date: _parseDate(transactionData['date'] ?? ''),
-          category: transactionData['category'] ?? 'Outros',
-          type: transactionData['type'] ?? 'expense',
-          isRecurring: transactionData['is_recurring'] ?? false,
-          recurrenceFrequency: transactionData['recurrence_frequency'] ?? 'monthly',
-          description: transactionData['description'] ?? '',
-        );
-      }).toList();
-      
-      return transactions;
-    } catch (e) {
-      throw Exception('Erro ao importar transações: $e');
+    }
+    return ImportResult(result, skipped);
+  }
+
+  static Transaction? _parseItem(dynamic item) {
+    if (item is! Map) return null;
+    final amount = item['amount'];
+    final type = item['type'];
+    final date = _parseDateStrict(item['date']);
+    if (amount is! num || !amount.isFinite || amount <= 0) return null;
+    if (type != 'income' && type != 'expense') return null;
+    if (date == null) return null;
+    String str(dynamic v, String fallback, [int max = 200]) {
+      final s = v is String ? v.trim() : fallback;
+      return s.length > max ? s.substring(0, max) : s;
+    }
+
+    return Transaction(
+      title: str(item['title'], ''),
+      amount: amount.toDouble(),
+      date: date,
+      category: str(item['category'], 'Outros', 60),
+      type: type as String,
+      isRecurring: item['is_recurring'] == true,
+      recurrenceFrequency: str(item['recurrence_frequency'], 'monthly', 20),
+      description: str(item['description'], '', 1000),
+    );
+  }
+
+  /// Data no formato yyyy-MM-dd, rejeitando datas inexistentes (2026-13-45).
+  static DateTime? _parseDateStrict(dynamic value) {
+    if (value is! String) return null;
+    try {
+      final d = _dateFormat.parseStrict(value);
+      if (d.year < 1900 || d.year > 2200) return null;
+      return d;
+    } catch (_) {
+      return null;
     }
   }
 
@@ -170,15 +214,6 @@ class ExportImportService {
       return true;
     } catch (e) {
       return false;
-    }
-  }
-
-  /// Parse da data com fallback para data atual em caso de erro
-  static DateTime _parseDate(String dateString) {
-    try {
-      return _dateFormat.parse(dateString);
-    } catch (e) {
-      return DateTime.now();
     }
   }
 
@@ -225,4 +260,11 @@ class ExportImportService {
       throw Exception('Erro ao obter estatísticas: $e');
     }
   }
+}
+
+/// Resultado de uma importação: transações válidas e quantas foram ignoradas.
+class ImportResult {
+  final List<Transaction> transactions;
+  final int skipped;
+  const ImportResult(this.transactions, this.skipped);
 }

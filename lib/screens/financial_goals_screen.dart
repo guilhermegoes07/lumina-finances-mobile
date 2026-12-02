@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'package:provider/provider.dart';
 import '../models/transaction.dart';
 import '../widgets/responsive.dart';
+import '../utils/money.dart';
 
 class FinancialGoalsScreen extends StatefulWidget {
   const FinancialGoalsScreen({Key? key}) : super(key: key);
@@ -129,7 +130,7 @@ class _FinancialGoalsScreenState extends State<FinancialGoalsScreen> {
                       return 'Por favor, informe um valor';
                     }
                     
-                    final amount = double.tryParse(value.replaceAll(',', '.'));
+                    final amount = parseMoney(value);
                     if (amount == null) {
                       return 'Valor inválido';
                     }
@@ -197,9 +198,7 @@ class _FinancialGoalsScreenState extends State<FinancialGoalsScreen> {
                         onPressed: () {
                           if (_formKey.currentState!.validate()) {
                             final name = _nameController.text;
-                            final targetAmount = double.parse(
-                              _targetAmountController.text.replaceAll(',', '.'),
-                            );
+                            final targetAmount = parseMoney(_targetAmountController.text)!;
                             final description = _descriptionController.text;
                             
                             final goalModel = Provider.of<FinancialGoalModel>(context, listen: false);
@@ -331,7 +330,7 @@ class _FinancialGoalsScreenState extends State<FinancialGoalsScreen> {
           TextButton(
             onPressed: () {
               final value = contributionController.text;
-              final amount = double.tryParse(value.replaceAll(',', '.'));
+              final amount = parseMoney(value);
               
               if (amount != null && amount > 0) {
                 Navigator.pop(context);

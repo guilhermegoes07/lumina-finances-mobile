@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../models/transaction.dart';
 import '../services/database_service.dart';
 import '../widgets/responsive.dart';
+import '../utils/money.dart';
 
 class TransactionScreen extends StatefulWidget {
   final Transaction? transaction;
@@ -42,7 +43,8 @@ class _TransactionScreenState extends State<TransactionScreen> {
     }
     if (widget.transaction != null) {
       _titleController.text = widget.transaction!.title;
-      _amountController.text = widget.transaction!.amount.toString();
+      _amountController.text =
+          NumberFormat('#,##0.00', 'pt_BR').format(widget.transaction!.amount);
       _descriptionController.text = widget.transaction!.description;
       _selectedDate = widget.transaction!.date;
       _selectedCategory = widget.transaction!.category;
@@ -92,7 +94,7 @@ class _TransactionScreenState extends State<TransactionScreen> {
     try {
       final transactionModel = Provider.of<TransactionModel>(context, listen: false);
       
-      double amount = double.parse(_amountController.text.replaceAll(RegExp(r'[^\d,.]'), '').replaceAll(',', '.'));
+      final amount = parseMoney(_amountController.text)!;
       
       final transaction = Transaction(
         id: widget.transaction?.id,
@@ -191,11 +193,9 @@ class _TransactionScreenState extends State<TransactionScreen> {
                   if (value == null || value.isEmpty) {
                     return 'Por favor, informe um valor';
                   }
-                  // Validar formato numérico
-                  final cleanValue = value.replaceAll(',', '.');
-                  final numValue = double.tryParse(cleanValue);
+                  final numValue = parseMoney(value);
                   if (numValue == null) {
-                    return 'Valor inválido. Use apenas números';
+                    return 'Valor inválido. Use o formato 1.234,56';
                   }
                   if (numValue <= 0) {
                     return 'O valor deve ser maior que zero';
@@ -285,7 +285,7 @@ class _TransactionScreenState extends State<TransactionScreen> {
                   final date = await showDatePicker(
                     context: context,
                     initialDate: _selectedDate,
-                    firstDate: DateTime(2020),
+                    firstDate: DateTime(1900),
                     lastDate: DateTime(2030),
                     builder: (context, child) {
                       return Theme(

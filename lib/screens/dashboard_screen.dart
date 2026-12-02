@@ -16,6 +16,8 @@ import 'ai_assistant_screen.dart';
 import '../widgets/responsive.dart';
 import '../services/session_service.dart';
 import '../models/investment.dart';
+import '../utils/finance_math.dart';
+import '../widgets/user_avatar.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -114,15 +116,14 @@ class _DashboardScreenState extends State<DashboardScreen>
 
     // Visão mensal dinâmica
     final monthlySummary = _getMonthlySummary(transactionModel.transactions);
-    final totalAcumulado = monthlySummary.isNotEmpty
+    // Resultado (entradas - saídas) do mês mais recente com movimento.
+    final resultadoMes = monthlySummary.isNotEmpty
         ? monthlySummary.first['value'] as double
         : 0.0;
-    final variacao =
-        (monthlySummary.length > 1 && monthlySummary[1]['value'] != 0)
-            ? ((monthlySummary.first['value'] - monthlySummary[1]['value']) /
-                    monthlySummary[1]['value']) *
-                100
-            : 0.0;
+    // Variação em relação ao mês anterior; null quando não há base.
+    final double? variacao = monthlySummary.length > 1
+        ? percentChange(monthlySummary[1]['value'] as double, resultadoMes)
+        : null;
 
     final balanceSection = <Widget>[
       // Saldo Atual
@@ -268,7 +269,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Total Acumulado',
+                      'Resultado do mês',
                       style: TextStyle(
                         fontSize: 14,
                         color: Theme.of(context).brightness == Brightness.dark
@@ -278,7 +279,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      _moneyFormat.format(totalAcumulado),
+                      _moneyFormat.format(resultadoMes),
                       style: const TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.bold,
@@ -300,13 +301,13 @@ class _DashboardScreenState extends State<DashboardScreen>
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      variacao >= 0
-                          ? '+${variacao.toStringAsFixed(1)}%'
-                          : '${variacao.toStringAsFixed(1)}%',
+                      formatPercentChange(variacao),
                       style: TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.bold,
-                        color: variacao >= 0 ? Colors.green : Colors.red,
+                        color: variacao == null
+                            ? Colors.grey
+                            : (variacao >= 0 ? Colors.green : Colors.red),
                       ),
                     ),
                   ],
@@ -372,12 +373,22 @@ class _DashboardScreenState extends State<DashboardScreen>
             const SizedBox(height: 16),
 
             // Lista de meses reais
-            ...monthlySummary.take(6).map((m) => _buildMonthItem(
-                m['label'],
-                m['value'],
-                transactionModel
-                    .getTransactionsByMonth(m['date'].year, m['date'].month)
-                    .length)),
+            ...monthlySummary.take(6).toList().asMap().entries.map((e) {
+              final m = e.value;
+              final i = e.key;
+              final anterior = i + 1 < monthlySummary.length
+                  ? monthlySummary[i + 1]['value'] as double
+                  : null;
+              return _buildMonthItem(
+                  m['label'],
+                  m['value'],
+                  transactionModel
+                      .getTransactionsByMonth(m['date'].year, m['date'].month)
+                      .length,
+                  anterior == null
+                      ? null
+                      : percentChange(anterior, m['value'] as double));
+            }),
           ],
         ),
       ),
@@ -540,20 +551,7 @@ class _DashboardScreenState extends State<DashboardScreen>
             },
             child: Padding(
               padding: const EdgeInsets.all(8.0),
-              child: CircleAvatar(
-                backgroundColor: Colors.grey[300],
-                child: userProfile.avatarUrl.isEmpty
-                    ? Text(
-                        userProfile.name.isNotEmpty
-                            ? userProfile.name[0].toUpperCase()
-                            : '?',
-                        style: const TextStyle(color: Colors.black87),
-                      )
-                    : null,
-                backgroundImage: userProfile.avatarUrl.isNotEmpty
-                    ? NetworkImage(userProfile.avatarUrl)
-                    : null,
-              ),
+              child: UserAvatar(name: userProfile.name, avatarUrl: userProfile.avatarUrl),
             ),
           ),
         ],
@@ -852,7 +850,8 @@ class _DashboardScreenState extends State<DashboardScreen>
     );
   }
 
-  Widget _buildMonthItem(String month, double value, int transactions) {
+  Widget _buildMonthItem(
+      String month, double value, int transactions, double? change) {
     final isDarkMode = Theme.of(context).brightness == Brightness.dark;
     final textColor = isDarkMode ? Colors.white70 : Colors.grey[600];
 
@@ -882,7 +881,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                   ),
                 ),
                 Text(
-                  '$transactions transações',
+                  pluralTransacoes(transactions),
                   style: TextStyle(
                     fontSize: 12,
                     color: textColor,
@@ -901,10 +900,12 @@ class _DashboardScreenState extends State<DashboardScreen>
                 ),
               ),
               Text(
-                '+18%',
+                formatPercentChange(change),
                 style: TextStyle(
                   fontSize: 12,
-                  color: Colors.green,
+                  color: change == null
+                      ? textColor
+                      : (change >= 0 ? Colors.green : Colors.red),
                 ),
               ),
             ],

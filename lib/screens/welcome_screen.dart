@@ -42,6 +42,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
         name: user['name'] ?? '',
         email: user['email'] ?? '',
         profileType: user['profileType'] ?? 'Pessoal',
+          avatarUrl: user['avatarUrl'] ?? '',
       );
       if (mounted) {
         Navigator.of(context).pushReplacement(

@@ -17,6 +17,7 @@ import '../models/transaction.dart';
 import '../models/financial_goal.dart';
 import 'package:printing/printing.dart';
 import '../widgets/responsive.dart';
+import '../widgets/user_avatar.dart';
 
 class AdvancedSettingsScreen extends StatefulWidget {
   final String? initialTab;
@@ -241,21 +242,7 @@ class _AdvancedSettingsScreenState extends State<AdvancedSettingsScreen> {
               padding: const EdgeInsets.all(16.0),
               child: Row(
                 children: [
-                  CircleAvatar(
-                    radius: 30,
-                    backgroundColor: Colors.grey[300],
-                    child: userProfile.avatarUrl.isEmpty
-                        ? Text(
-                            userProfile.name.isNotEmpty
-                                ? userProfile.name[0].toUpperCase()
-                                : 'U',
-                            style: const TextStyle(fontSize: 24, color: Colors.black87),
-                          )
-                        : null,
-                    backgroundImage: userProfile.avatarUrl.isNotEmpty
-                        ? NetworkImage(userProfile.avatarUrl)
-                        : null,
-                  ),
+                  UserAvatar(name: userProfile.name, avatarUrl: userProfile.avatarUrl, radius: 30, fontSize: 24),
                   const SizedBox(width: 16),
                   Expanded(
                     child: Column(

@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
 import '../services/auth_service.dart';
 import '../widgets/responsive.dart';
+import '../utils/money.dart';
 
 class BankAccountsScreen extends StatefulWidget {
   const BankAccountsScreen({Key? key}) : super(key: key);
@@ -249,7 +250,7 @@ class _BankAccountsScreenState extends State<BankAccountsScreen> {
                       return 'Por favor, informe um valor';
                     }
                     
-                    final amount = double.tryParse(value.replaceAll(',', '.'));
+                    final amount = parseMoney(value);
                     if (amount == null) {
                       return 'Valor inválido';
                     }
@@ -272,9 +273,7 @@ class _BankAccountsScreenState extends State<BankAccountsScreen> {
                             final name = _nameController.text;
                             final bankName = _bankNameController.text;
                             final accountType = _selectedAccountType;
-                            final balance = double.parse(
-                              _balanceController.text.replaceAll(',', '.'),
-                            );
+                            final balance = parseMoney(_balanceController.text)!;
                             
                             if (isEditing) {
                               final updatedAccount = account.copyWith(
@@ -410,7 +409,7 @@ class _BankAccountsScreenState extends State<BankAccountsScreen> {
           TextButton(
             onPressed: () {
               final value = amountController.text;
-              final amount = double.tryParse(value.replaceAll(',', '.'));
+              final amount = parseMoney(value);
               
               if (amount != null && amount > 0) {
                 Navigator.pop(context);
@@ -529,7 +528,7 @@ class _BankAccountsScreenState extends State<BankAccountsScreen> {
             TextButton(
               onPressed: () {
                 final value = amountController.text;
-                final amount = double.tryParse(value.replaceAll(',', '.'));
+                final amount = parseMoney(value);
                 
                 if (amount != null && amount > 0 && destinationAccount != null) {
                   // Verificar se há saldo suficiente

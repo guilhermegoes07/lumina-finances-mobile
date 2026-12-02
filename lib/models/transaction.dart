@@ -196,6 +196,53 @@ class TransactionModel extends ChangeNotifier {
     await loadTransactions();
   }
 
+  /// Assinatura usada para não duplicar transações em importações repetidas.
+  static String _signature(Transaction t) => [
+        t.type,
+        t.amount.toStringAsFixed(2),
+        '${t.date.year}-${t.date.month}-${t.date.day}',
+        t.category,
+        t.title,
+        t.description,
+      ].join('|');
+
+  /// Adiciona várias transações numa única gravação, ignorando as que já
+  /// existem (mesma assinatura). Retorna quantas foram efetivamente adicionadas.
+  Future<int> addTransactions(List<Transaction> items) async {
+    final key = await _getUserKey();
+    if (key == null) return 0;
+    final prefs = await SharedPreferences.getInstance();
+    final jsonList = prefs.getStringList(key) ?? [];
+
+    final existing = _transactions.map(_signature).toSet();
+    var nextId = _transactions
+            .map((t) => t.id ?? 0)
+            .fold<int>(0, (a, b) => a > b ? a : b) +
+        1;
+    var added = 0;
+    for (final t in items) {
+      final sig = _signature(t);
+      if (!existing.add(sig)) continue;
+      jsonList.add(jsonEncode(Transaction(
+        id: nextId++,
+        title: t.title,
+        amount: t.amount,
+        date: t.date,
+        category: t.category,
+        type: t.type,
+        isRecurring: t.isRecurring,
+        recurrenceFrequency: t.recurrenceFrequency,
+        description: t.description,
+      ).toMap()));
+      added++;
+    }
+    if (added > 0) {
+      await prefs.setStringList(key, jsonList);
+      await loadTransactions();
+    }
+    return added;
+  }
+
   Future<void> updateTransaction(Transaction transaction) async {
     final key = await _getUserKey();
     if (key == null) return;
@@ -250,6 +297,16 @@ class TransactionModel extends ChangeNotifier {
       startDate: startDate,
       endDate: endDate,
     );
+  }
+
+  /// Total de saídas de uma categoria no mês de [month] (comparação sem
+  /// diferenciar maiúsculas/minúsculas nem espaços nas pontas).
+  double expensesByCategoryInMonth(String category, DateTime month) {
+    final alvo = category.trim().toLowerCase();
+    return getTransactionsByMonth(month.year, month.month)
+        .where((t) =>
+            t.type == 'expense' && t.category.trim().toLowerCase() == alvo)
+        .fold(0.0, (sum, t) => sum + t.amount);
   }
 
   double getExpensesByCategory(String category) {

@@ -20,6 +20,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../widgets/responsive.dart';
 import '../models/investment.dart';
 import '../services/session_service.dart';
+import '../widgets/user_avatar.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -54,20 +55,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
   
   Future<void> _saveProfileData(String name, String email, String profileType, String avatarUrl) async {
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final user = await AuthService.getCurrentUser();
-      
-      if (user != null && user['email'] != null) {
-        final userKey = 'userProfile_${user['email']}';
-        final profileData = {
-          'name': name,
-          'email': email,
-          'profileType': profileType,
-          'avatarUrl': avatarUrl,
-        };
-        
-        await prefs.setString(userKey, jsonEncode(profileData));
-      }
+      // Grava no mesmo registro que o login lê (antes ia para uma chave
+      // que ninguém lia e o nome voltava ao reabrir o app).
+      await AuthService.updateCurrentUser(
+        name: name,
+        profileType: profileType,
+        avatarUrl: avatarUrl,
+      );
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -96,21 +90,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             padding: const EdgeInsets.all(16.0),
             child: Row(
               children: [
-                CircleAvatar(
-                  radius: 30,
-                  backgroundColor: Colors.grey[300],
-                  child: userProfile.avatarUrl.isEmpty
-                      ? Text(
-                          userProfile.name.isNotEmpty
-                              ? userProfile.name[0].toUpperCase()
-                              : '?',
-                          style: const TextStyle(fontSize: 24, color: Colors.black87),
-                        )
-                      : null,
-                  backgroundImage: userProfile.avatarUrl.isNotEmpty
-                      ? NetworkImage(userProfile.avatarUrl)
-                      : null,
-                ),
+                UserAvatar(name: userProfile.name, avatarUrl: userProfile.avatarUrl, radius: 30, fontSize: 24),
                 const SizedBox(width: 16),
                 Expanded(
                   child: Column(
@@ -190,6 +170,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                       final newName = nameController.text.trim();
                                       final newAvatarUrl = avatarController.text.trim();
                                       
+                                      if (newAvatarUrl.isNotEmpty &&
+                                          !UserAvatar.isValidUrl(newAvatarUrl)) {
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          const SnackBar(
+                                            content: Text('Use um endereço de imagem que comece com https://'),
+                                            backgroundColor: Colors.red,
+                                          ),
+                                        );
+                                        return;
+                                      }
                                       if (newName.isNotEmpty) {
                                         userProfile.updateProfile(
                                           name: newName,

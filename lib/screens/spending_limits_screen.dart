@@ -3,6 +3,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
 import '../services/auth_service.dart';
 import '../widgets/responsive.dart';
+import '../utils/money.dart';
+import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
+import '../models/transaction.dart';
 
 class SpendingLimit {
   final String category;
@@ -15,7 +19,11 @@ class SpendingLimit {
     this.spent = 0.0,
   });
 
-  double get progress => spent / amount;
+  double get progress => amount <= 0 ? 0 : spent / amount;
+
+  /// Cópia com o gasto do mês calculado a partir das transações.
+  SpendingLimit withSpent(double value) =>
+      SpendingLimit(category: category, amount: amount, spent: value);
 
   Map<String, dynamic> toJson() {
     return {
@@ -28,8 +36,8 @@ class SpendingLimit {
   factory SpendingLimit.fromJson(Map<String, dynamic> json) {
     return SpendingLimit(
       category: json['category'] as String,
-      amount: json['amount'] as double,
-      spent: json['spent'] as double,
+      amount: (json['amount'] as num).toDouble(),
+      spent: (json['spent'] as num? ?? 0).toDouble(),
     );
   }
 }
@@ -182,7 +190,7 @@ class _SpendingLimitsScreenState extends State<SpendingLimitsScreen> {
                     return 'Por favor, informe um valor';
                   }
                   
-                  final amount = double.tryParse(value.replaceAll(',', '.'));
+                  final amount = parseMoney(value);
                   if (amount == null) {
                     return 'Valor inválido';
                   }
@@ -199,9 +207,7 @@ class _SpendingLimitsScreenState extends State<SpendingLimitsScreen> {
                 onPressed: () {
                   if (_formKey.currentState!.validate()) {
                     final category = _categoryController.text;
-                    final amount = double.parse(
-                      _amountController.text.replaceAll(',', '.'),
-                    );
+                    final amount = parseMoney(_amountController.text)!;
                     
                     final newLimit = SpendingLimit(
                       category: category,
@@ -237,7 +243,7 @@ class _SpendingLimitsScreenState extends State<SpendingLimitsScreen> {
   void _editLimit(int index) {
     final limit = _limits[index];
     _categoryController.text = limit.category;
-    _amountController.text = limit.amount.toString();
+    _amountController.text = NumberFormat('#,##0.00', 'pt_BR').format(limit.amount);
     
     showModalBottomSheet(
       context: context,
@@ -300,7 +306,7 @@ class _SpendingLimitsScreenState extends State<SpendingLimitsScreen> {
                     return 'Por favor, informe um valor';
                   }
                   
-                  final amount = double.tryParse(value.replaceAll(',', '.'));
+                  final amount = parseMoney(value);
                   if (amount == null) {
                     return 'Valor inválido';
                   }
@@ -320,9 +326,7 @@ class _SpendingLimitsScreenState extends State<SpendingLimitsScreen> {
                       onPressed: () {
                         if (_formKey.currentState!.validate()) {
                           final category = _categoryController.text;
-                          final amount = double.parse(
-                            _amountController.text.replaceAll(',', '.'),
-                          );
+                          final amount = parseMoney(_amountController.text)!;
                           
                           setState(() {
                             _limits[index] = SpendingLimit(
@@ -442,7 +446,7 @@ class _SpendingLimitsScreenState extends State<SpendingLimitsScreen> {
                         ),
                         const SizedBox(height: 8),
                         const Text(
-                          'Configure limites para cada categoria de gasto e receba notificações quando estiver próximo de atingir o limite.',
+                          'Defina um teto de gasto por categoria. O gasto é calculado com as saídas do mês atual.',
                           style: TextStyle(
                             fontSize: 14,
                           ),
@@ -457,7 +461,11 @@ class _SpendingLimitsScreenState extends State<SpendingLimitsScreen> {
                 // Lista de limites
                 ..._limits.asMap().entries.map((entry) {
                   final index = entry.key;
-                  final limit = entry.value;
+                  // Gasto real do mês, calculado das transações (antes ficava sempre 0).
+                  final limit = entry.value.withSpent(
+                      Provider.of<TransactionModel>(context)
+                          .expensesByCategoryInMonth(
+                              entry.value.category, DateTime.now()));
                   
                   return Card(
                     elevation: 2,
@@ -482,7 +490,7 @@ class _SpendingLimitsScreenState extends State<SpendingLimitsScreen> {
                                   ),
                                 ),
                                 Text(
-                                  'R\$ ${limit.amount.toStringAsFixed(2)}',
+                                  brl.format(limit.amount),
                                   style: TextStyle(
                                     fontSize: 16,
                                     fontWeight: FontWeight.bold,
@@ -493,7 +501,7 @@ class _SpendingLimitsScreenState extends State<SpendingLimitsScreen> {
                             ),
                             const SizedBox(height: 8),
                             LinearProgressIndicator(
-                              value: limit.progress,
+                              value: limit.progress.clamp(0.0, 1.0),
                               backgroundColor: Colors.grey[200],
                               valueColor: AlwaysStoppedAnimation<Color>(
                                 limit.progress > 0.9
@@ -508,7 +516,7 @@ class _SpendingLimitsScreenState extends State<SpendingLimitsScreen> {
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
                                 Text(
-                                  'Gasto: R\$ ${limit.spent.toStringAsFixed(2)}',
+                                  'Gasto no mês: ${brl.format(limit.spent)}',
                                   style: const TextStyle(
                                     color: Colors.grey,
                                   ),

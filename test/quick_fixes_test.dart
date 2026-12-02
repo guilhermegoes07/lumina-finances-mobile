@@ -114,6 +114,21 @@ void main() {
     });
   });
 
+  group('Perfil', () {
+    test('nome e avatar editados persistem no registro lido pelo login',
+        () async {
+      SharedPreferences.setMockInitialValues({
+        'users': '[${_user(_a)}]',
+        'loggedUserEmail': _a,
+      });
+      await AuthService.updateCurrentUser(
+          name: 'Novo Nome', avatarUrl: 'https://x.dev/a.png');
+      final u = await AuthService.getCurrentUser();
+      expect(u!['name'], 'Novo Nome');
+      expect(u['avatarUrl'], 'https://x.dev/a.png');
+    });
+  });
+
   group('Atalhos Entradas/Saídas do dashboard', () {
     testWidgets('abrem "Adicionar Transação", não "Editar Transação"',
         (tester) async {

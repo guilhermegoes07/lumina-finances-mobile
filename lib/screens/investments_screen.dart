@@ -5,6 +5,7 @@ import '../models/investment.dart';
 import '../models/transaction.dart';
 import 'portfolio_screen.dart';
 import '../widgets/responsive.dart';
+import '../utils/money.dart';
 
 class InvestmentsScreen extends StatefulWidget {
   const InvestmentsScreen({super.key});
@@ -53,8 +54,19 @@ class _InvestmentsScreenState extends State<InvestmentsScreen> {
     final transactionModel = Provider.of<TransactionModel>(context, listen: false);
     final investmentModel = Provider.of<InvestmentModel>(context, listen: false);
     
+    final amount = parseMoney(_amountController.text);
+    if (amount == null || amount <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Valor inválido. Use o formato 1.234,56'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+
     // Verificar se o usuário tem saldo suficiente
-    if (transactionModel.balance < double.parse(_amountController.text.replaceAll(RegExp(r'[^\d,.]'), '').replaceAll(',', '.'))) {
+    if (transactionModel.balance < amount) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Saldo insuficiente para este investimento'),
@@ -69,7 +81,6 @@ class _InvestmentsScreenState extends State<InvestmentsScreen> {
     });
 
     try {
-      final amount = double.parse(_amountController.text.replaceAll(RegExp(r'[^\d,.]'), '').replaceAll(',', '.'));
       
       // Criar transação de investimento (despesa)
       final investmentTransaction = Transaction(
