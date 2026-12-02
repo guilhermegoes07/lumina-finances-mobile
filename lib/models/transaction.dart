@@ -222,6 +222,11 @@ class TransactionModel extends ChangeNotifier {
     return added;
   }
 
+  void _setRecurrenceState(Map<String, String> state) {
+    _recurrenceState = Map.of(state);
+    notifyListeners();
+  }
+
   static const _openingName = 'openingBalance';
   static const _recurrenceName = 'recurrenceState';
 
@@ -470,7 +475,6 @@ class _RepoRecurrenceStore implements RecurrenceStateStore {
   Future<void> write(Map<String, String> state) async {
     await UserDataRepository.instance
         .writeUserJson(TransactionModel._recurrenceName, state);
-    model._recurrenceState = Map.of(state);
-    model.notifyListeners();
+    model._setRecurrenceState(state);
   }
 }
