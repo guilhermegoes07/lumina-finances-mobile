@@ -197,11 +197,13 @@ class _ChatSupportScreenState extends State<ChatSupportScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
         title: const Text('Chat com Suporte'),
         actions: [
           IconButton(
+            tooltip: 'Sobre o chat',
             icon: const Icon(Icons.info_outline),
             onPressed: () {
               showDialog(
@@ -245,16 +247,17 @@ class _ChatSupportScreenState extends State<ChatSupportScreen> {
               padding: const EdgeInsets.all(8.0),
               child: Row(
                 children: [
-                  const CircleAvatar(
+                  CircleAvatar(
                     radius: 16,
-                    backgroundColor: Colors.blue,
-                    child: Icon(Icons.support_agent, size: 16, color: Colors.white),
+                    backgroundColor: cs.primaryContainer,
+                    child: Icon(Icons.support_agent,
+                        size: 16, color: cs.onPrimaryContainer),
                   ),
                   const SizedBox(width: 8),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                     decoration: BoxDecoration(
-                      color: Colors.grey[200],
+                      color: cs.surfaceContainerHighest,
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Row(
@@ -276,13 +279,7 @@ class _ChatSupportScreenState extends State<ChatSupportScreen> {
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
               color: Theme.of(context).scaffoldBackgroundColor,
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.1),
-                  blurRadius: 4,
-                  offset: const Offset(0, -2),
-                ),
-              ],
+              border: Border(top: BorderSide(color: cs.outlineVariant)),
             ),
             child: Row(
               children: [
@@ -291,13 +288,6 @@ class _ChatSupportScreenState extends State<ChatSupportScreen> {
                     controller: _messageController,
                     decoration: InputDecoration(
                       hintText: 'Digite sua mensagem...',
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(24),
-                      ),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 20,
-                        vertical: 10,
-                      ),
                     ),
                     maxLines: null,
                     textInputAction: TextInputAction.send,
@@ -305,12 +295,10 @@ class _ChatSupportScreenState extends State<ChatSupportScreen> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                CircleAvatar(
-                  backgroundColor: Colors.blue,
-                  child: IconButton(
-                    icon: const Icon(Icons.send, color: Colors.white),
-                    onPressed: _handleSendMessage,
-                  ),
+                IconButton.filled(
+                  tooltip: 'Enviar mensagem',
+                  icon: const Icon(Icons.send),
+                  onPressed: _handleSendMessage,
                 ),
               ],
             ),
@@ -322,6 +310,7 @@ class _ChatSupportScreenState extends State<ChatSupportScreen> {
 
   Widget _buildMessageBubble(ChatMessage message) {
     final timeFormat = DateFormat('HH:mm');
+    final cs = Theme.of(context).colorScheme;
     
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
@@ -330,10 +319,11 @@ class _ChatSupportScreenState extends State<ChatSupportScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (!message.isUser) ...[
-            const CircleAvatar(
+            CircleAvatar(
               radius: 20,
-              backgroundColor: Colors.blue,
-              child: Icon(Icons.support_agent, size: 20, color: Colors.white),
+              backgroundColor: cs.primaryContainer,
+              child: Icon(Icons.support_agent,
+                  size: 20, color: cs.onPrimaryContainer),
             ),
             const SizedBox(width: 8),
           ],
@@ -344,13 +334,17 @@ class _ChatSupportScreenState extends State<ChatSupportScreen> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                   decoration: BoxDecoration(
-                    color: message.isUser ? Colors.blue : Colors.grey[200],
+                    color: message.isUser
+                        ? cs.primaryContainer
+                        : cs.surfaceContainerHighest,
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(
                     message.text,
                     style: TextStyle(
-                      color: message.isUser ? Colors.white : Colors.black87,
+                      color: message.isUser
+                          ? cs.onPrimaryContainer
+                          : cs.onSurface,
                       fontSize: 15,
                     ),
                   ),
@@ -358,10 +352,9 @@ class _ChatSupportScreenState extends State<ChatSupportScreen> {
                 const SizedBox(height: 4),
                 Text(
                   timeFormat.format(message.timestamp),
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: Colors.grey[600],
-                  ),
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                        color: cs.onSurfaceVariant,
+                      ),
                 ),
               ],
             ),
@@ -370,8 +363,9 @@ class _ChatSupportScreenState extends State<ChatSupportScreen> {
             const SizedBox(width: 8),
             CircleAvatar(
               radius: 20,
-              backgroundColor: Colors.grey[400],
-              child: const Icon(Icons.person, size: 20, color: Colors.white),
+              backgroundColor: cs.secondaryContainer,
+              child: Icon(Icons.person,
+                  size: 20, color: cs.onSecondaryContainer),
             ),
           ],
         ],
@@ -383,8 +377,8 @@ class _ChatSupportScreenState extends State<ChatSupportScreen> {
     return Container(
       width: 8,
       height: 8,
-      decoration: const BoxDecoration(
-        color: Colors.grey,
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
         shape: BoxShape.circle,
       ),
     );

@@ -6,6 +6,7 @@ import '../models/transaction.dart';
 import 'portfolio_screen.dart';
 import '../widgets/responsive.dart';
 import '../utils/money.dart';
+import '../theme/app_theme.dart';
 
 class InvestmentsScreen extends StatefulWidget {
   const InvestmentsScreen({super.key});
@@ -25,21 +26,18 @@ class _InvestmentsScreenState extends State<InvestmentsScreen> {
       'title': 'Investimentos Conservadores',
       'subtitle': '8% - 10% ao ano',
       'description': 'Baixo risco, alta liquidez',
-      'color': Colors.green,
       'icon': Icons.shield,
     },
     'moderado': {
       'title': 'Investimentos Moderados',
       'subtitle': '10% - 12% ao ano',
       'description': 'Risco médio, boa diversificação',
-      'color': Colors.orange,
       'icon': Icons.balance,
     },
     'arrojado': {
       'title': 'Investimentos Arrojados',
       'subtitle': '12% - 14% ao ano',
       'description': 'Alto risco, alto retorno',
-      'color': Colors.red,
       'icon': Icons.trending_up,
     },
   };
@@ -60,20 +58,18 @@ class _InvestmentsScreenState extends State<InvestmentsScreen> {
     final amount = parseMoney(_amountController.text);
     if (amount == null || amount <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Valor inválido. Use o formato 1.234,56'),
-          backgroundColor: Colors.red,
-        ),
+        appSnackBar(context, 'Valor inválido. Use o formato 1.234,56',
+            kind: AppFeedback.error),
       );
       return;
     }
 
     if (amount < investment.minAmount || amount > investment.maxAmount) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-              'Para ${investment.name}, o valor deve ficar entre ${_moneyFormat.format(investment.minAmount)} e ${_moneyFormat.format(investment.maxAmount)}.'),
-          backgroundColor: Colors.red,
+        appSnackBar(
+          context,
+          'Para ${investment.name}, o valor deve ficar entre ${_moneyFormat.format(investment.minAmount)} e ${_moneyFormat.format(investment.maxAmount)}.',
+          kind: AppFeedback.error,
         ),
       );
       return;
@@ -82,10 +78,8 @@ class _InvestmentsScreenState extends State<InvestmentsScreen> {
     // Verificar se o usuário tem saldo suficiente
     if (transactionModel.balance < amount) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Saldo insuficiente para este investimento'),
-          backgroundColor: Colors.red,
-        ),
+        appSnackBar(context, 'Saldo insuficiente para este investimento',
+            kind: AppFeedback.error),
       );
       return;
     }
@@ -113,18 +107,20 @@ class _InvestmentsScreenState extends State<InvestmentsScreen> {
       if (mounted) {
         Navigator.pop(context);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Investimento de ${_moneyFormat.format(amount)} realizado com sucesso!'),
-            backgroundColor: Colors.green,
+          appSnackBar(
+            context,
+            'Investimento de ${_moneyFormat.format(amount)} realizado com sucesso!',
+            kind: AppFeedback.success,
           ),
         );
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Erro ao realizar investimento: ${e.toString()}'),
-            backgroundColor: Colors.red,
+          appSnackBar(
+            context,
+            'Não foi possível realizar o investimento. Tente de novo.',
+            kind: AppFeedback.error,
           ),
         );
       }
@@ -140,6 +136,7 @@ class _InvestmentsScreenState extends State<InvestmentsScreen> {
   void _showInvestmentDialog(Investment investment) {
     final transactionModel = Provider.of<TransactionModel>(context, listen: false);
     _amountController.clear();
+    final riskColor = _getRiskColor(investment.risk);
 
     showDialog(
       context: context,
@@ -148,14 +145,14 @@ class _InvestmentsScreenState extends State<InvestmentsScreen> {
           children: [
             Icon(
               investment.iconData,
-              color: investment.colorValue,
+              color: riskColor,
               size: 24,
             ),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
                 investment.name,
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                style: Theme.of(context).textTheme.titleMedium,
               ),
             ),
           ],
@@ -166,19 +163,20 @@ class _InvestmentsScreenState extends State<InvestmentsScreen> {
           children: [
             Text(
               investment.description,
-              style: const TextStyle(fontSize: 14, color: Colors.grey),
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
             const SizedBox(height: 16),
-            _buildInfoRow('Rentabilidade', investment.yieldRange, Colors.green),
-            _buildInfoRow('Valor mínimo', _moneyFormat.format(investment.minAmount), Colors.blue),
-            _buildInfoRow('Valor máximo', _moneyFormat.format(investment.maxAmount), Colors.blue),
-            _buildInfoRow('Risco', _getRiskText(investment.risk), _getRiskColor(investment.risk)),
-            _buildInfoRow('Liquidez', _getLiquidityText(investment.liquidity), Colors.orange),
-            _buildInfoRow('Instituição', investment.institution, Colors.purple),
+            _buildInfoRow('Rentabilidade', investment.yieldRange, AppColors.of(context).income),
+            _buildInfoRow('Valor mínimo', _moneyFormat.format(investment.minAmount), Theme.of(context).colorScheme.primary),
+            _buildInfoRow('Valor máximo', _moneyFormat.format(investment.maxAmount), Theme.of(context).colorScheme.primary),
+            _buildInfoRow('Risco', _getRiskText(investment.risk), riskColor),
+            _buildInfoRow('Liquidez', _getLiquidityText(investment.liquidity), AppColors.of(context).info),
+            _buildInfoRow('Instituição', investment.institution, Theme.of(context).colorScheme.onSurface),
             const SizedBox(height: 16),
             Text(
               'Valor a investir:',
-              style: const TextStyle(fontWeight: FontWeight.bold),
+              style: Theme.of(context).textTheme.titleSmall,
             ),
             const SizedBox(height: 8),
             TextField(
@@ -187,15 +185,13 @@ class _InvestmentsScreenState extends State<InvestmentsScreen> {
               decoration: InputDecoration(
                 hintText: '0,00',
                 prefixText: 'R\$ ',
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
               ),
             ),
             const SizedBox(height: 8),
             Text(
               'Saldo disponível: ${_moneyFormat.format(transactionModel.balance)}',
-              style: const TextStyle(fontSize: 12, color: Colors.grey),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
           ],
         ),
@@ -206,15 +202,11 @@ class _InvestmentsScreenState extends State<InvestmentsScreen> {
           ),
           ElevatedButton(
             onPressed: _isLoading ? null : () => _investInProduct(investment),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: investment.colorValue,
-              foregroundColor: Colors.white,
-            ),
             child: _isLoading
                 ? const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
                   )
                 : const Text('Investir'),
           ),
@@ -231,7 +223,8 @@ class _InvestmentsScreenState extends State<InvestmentsScreen> {
         children: [
           Text(
             label,
-            style: const TextStyle(fontSize: 14, color: Colors.grey),
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant),
           ),
           const SizedBox(width: 12),
           Flexible(
@@ -239,8 +232,10 @@ class _InvestmentsScreenState extends State<InvestmentsScreen> {
               value,
               textAlign: TextAlign.end,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                  fontSize: 14, fontWeight: FontWeight.bold, color: color),
+              style: Theme.of(context)
+                  .textTheme
+                  .bodyMedium
+                  ?.copyWith(fontWeight: FontWeight.bold, color: color),
             ),
           ),
         ],
@@ -262,15 +257,47 @@ class _InvestmentsScreenState extends State<InvestmentsScreen> {
   }
 
   Color _getRiskColor(String risk) {
+    final app = AppColors.of(context);
     switch (risk) {
       case 'baixo':
-        return Colors.green;
+        return app.income;
       case 'medio':
-        return Colors.orange;
+        return app.warning;
       case 'alto':
-        return Colors.red;
+        return app.expense;
       default:
-        return Colors.grey;
+        return Theme.of(context).colorScheme.onSurfaceVariant;
+    }
+  }
+
+  /// Cor de risco por categoria do produto (conservador/moderado/arrojado).
+  Color _getCategoryColor(String category) {
+    final app = AppColors.of(context);
+    switch (category) {
+      case 'conservador':
+        return app.income;
+      case 'moderado':
+        return app.warning;
+      default:
+        return app.expense;
+    }
+  }
+
+  /// Fundo e texto de tag de risco.
+  (Color, Color) _getRiskTag(String risk) {
+    final app = AppColors.of(context);
+    switch (risk) {
+      case 'baixo':
+        return (app.incomeContainer, app.onIncomeContainer);
+      case 'medio':
+        return (app.warningContainer, app.onWarningContainer);
+      case 'alto':
+        return (app.expenseContainer, app.onExpenseContainer);
+      default:
+        return (
+          Theme.of(context).colorScheme.surfaceContainerHighest,
+          Theme.of(context).colorScheme.onSurfaceVariant
+        );
     }
   }
 
@@ -288,11 +315,14 @@ class _InvestmentsScreenState extends State<InvestmentsScreen> {
   }
 
   Widget _buildInvestmentCard(Investment investment) {
-    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
+    final cs = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
+    final app = AppColors.of(context);
+    final accent = _getCategoryColor(investment.category);
+    final (riskBg, riskFg) = _getRiskTag(investment.risk);
     
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
-      elevation: isDarkMode ? 4 : 2,
       child: InkWell(
         onTap: () => _showInvestmentDialog(investment),
         borderRadius: BorderRadius.circular(12),
@@ -306,12 +336,12 @@ class _InvestmentsScreenState extends State<InvestmentsScreen> {
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: investment.colorValue.withOpacity(0.1),
+                      color: accent.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Icon(
                       investment.iconData,
-                      color: investment.colorValue,
+                      color: accent,
                       size: 24,
                     ),
                   ),
@@ -322,17 +352,11 @@ class _InvestmentsScreenState extends State<InvestmentsScreen> {
                       children: [
                         Text(
                           investment.name,
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                          ),
+                          style: tt.titleMedium,
                         ),
                         Text(
                           investment.institution,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: isDarkMode ? Colors.white70 : Colors.grey[600],
-                          ),
+                          style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
                         ),
                       ],
                     ),
@@ -340,15 +364,14 @@ class _InvestmentsScreenState extends State<InvestmentsScreen> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     decoration: BoxDecoration(
-                      color: investment.colorValue.withOpacity(0.1),
+                      color: app.incomeContainer,
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
                       investment.yieldRange,
-                      style: TextStyle(
-                        fontSize: 12,
+                      style: tt.labelMedium?.copyWith(
                         fontWeight: FontWeight.bold,
-                        color: investment.colorValue,
+                        color: app.onIncomeContainer,
                       ),
                     ),
                   ),
@@ -357,17 +380,15 @@ class _InvestmentsScreenState extends State<InvestmentsScreen> {
               const SizedBox(height: 12),
               Text(
                 investment.description,
-                style: TextStyle(
-                  fontSize: 14,
-                  color: isDarkMode ? Colors.white70 : Colors.grey[600],
-                ),
+                style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
               ),
               const SizedBox(height: 12),
               Row(
                 children: [
-                  _buildChip('Risco: ${_getRiskText(investment.risk)}', _getRiskColor(investment.risk)),
+                  _buildChip('Risco: ${_getRiskText(investment.risk)}', riskBg, riskFg),
                   const SizedBox(width: 8),
-                  _buildChip('Liquidez: ${_getLiquidityText(investment.liquidity)}', Colors.blue),
+                  _buildChip('Liquidez: ${_getLiquidityText(investment.liquidity)}',
+                      app.infoContainer, app.onInfoContainer),
                 ],
               ),
               const SizedBox(height: 12),
@@ -376,20 +397,12 @@ class _InvestmentsScreenState extends State<InvestmentsScreen> {
                 children: [
                   Text(
                     'Min: ${_moneyFormat.format(investment.minAmount)}',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: isDarkMode ? Colors.white70 : Colors.grey[600],
-                    ),
+                    style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
                   ),
                   ElevatedButton.icon(
                     onPressed: () => _showInvestmentDialog(investment),
                     icon: const Icon(Icons.add, size: 16),
                     label: const Text('Investir'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: investment.colorValue,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                    ),
                   ),
                 ],
               ),
@@ -400,21 +413,18 @@ class _InvestmentsScreenState extends State<InvestmentsScreen> {
     );
   }
 
-  Widget _buildChip(String label, Color color) {
+  Widget _buildChip(String label, Color background, Color foreground) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
+        color: background,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withOpacity(0.3)),
       ),
       child: Text(
         label,
-        style: TextStyle(
-          fontSize: 10,
-          color: color,
-          fontWeight: FontWeight.w500,
-        ),
+        style: Theme.of(context).textTheme.labelMedium?.copyWith(
+              color: foreground,
+            ),
       ),
     );
   }
@@ -423,7 +433,8 @@ class _InvestmentsScreenState extends State<InvestmentsScreen> {
   Widget build(BuildContext context) {
     final investmentModel = Provider.of<InvestmentModel>(context);
     final transactionModel = Provider.of<TransactionModel>(context);
-    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
+    final cs = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
     
     final investments = investmentModel.getInvestmentsByCategory(_selectedCategory);
     final categoryInfo = _categories[_selectedCategory]!;
@@ -433,6 +444,7 @@ class _InvestmentsScreenState extends State<InvestmentsScreen> {
         title: const Text('Sugestões de Investimentos'),
         actions: [
           IconButton(
+            tooltip: 'Minha carteira',
             icon: const Icon(Icons.account_balance_wallet),
             onPressed: () {
               Navigator.push(
@@ -450,10 +462,10 @@ class _InvestmentsScreenState extends State<InvestmentsScreen> {
             width: double.infinity,
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: isDarkMode ? Colors.grey[850] : Colors.blue[50],
+              color: cs.primaryContainer,
               border: Border(
                 bottom: BorderSide(
-                  color: isDarkMode ? Colors.grey[700]! : Colors.grey[300]!,
+                  color: cs.outlineVariant,
                   width: 1,
                 ),
               ),
@@ -462,18 +474,15 @@ class _InvestmentsScreenState extends State<InvestmentsScreen> {
               children: [
                 Text(
                   'Saldo Disponível',
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: isDarkMode ? Colors.white70 : Colors.grey[600],
-                  ),
+                  style: tt.bodyMedium?.copyWith(color: cs.onPrimaryContainer),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   _moneyFormat.format(transactionModel.balance),
-                  style: const TextStyle(
-                    fontSize: 24,
+                  style: AppTypography.money(tt.headlineSmall?.copyWith(
                     fontWeight: FontWeight.bold,
-                  ),
+                    color: cs.onPrimaryContainer,
+                  )),
                 ),
               ],
             ),
@@ -486,44 +495,57 @@ class _InvestmentsScreenState extends State<InvestmentsScreen> {
               children: _categories.keys.map((category) {
                 final isSelected = _selectedCategory == category;
                 final info = _categories[category]!;
+                final color = _getCategoryColor(category);
                 
                 return Expanded(
-                  child: GestureDetector(
-                    onTap: () {
-                      setState(() {
-                        _selectedCategory = category;
-                      });
-                    },
-                    child: Container(
-                      margin: const EdgeInsets.symmetric(horizontal: 4),
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: isSelected 
-                            ? info['color'].withOpacity(0.1)
-                            : (isDarkMode ? Colors.grey[800] : Colors.grey[100]),
-                        borderRadius: BorderRadius.circular(12),
-                        border: isSelected 
-                            ? Border.all(color: info['color'], width: 2)
-                            : null,
-                      ),
-                      child: Column(
-                        children: [
-                          Icon(
-                            info['icon'],
-                            color: isSelected ? info['color'] : Colors.grey,
-                            size: 20,
+                  child: Semantics(
+                    button: true,
+                    selected: isSelected,
+                    label: '${info['title']}, ${info['subtitle']}',
+                    excludeSemantics: true,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: Material(
+                        color: isSelected
+                            ? color.withValues(alpha: 0.1)
+                            : cs.surfaceContainerHighest,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          side: isSelected
+                              ? BorderSide(color: color, width: 2)
+                              : BorderSide.none,
+                        ),
+                        child: InkWell(
+                          customBorder: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
                           ),
-                          const SizedBox(height: 4),
-                          Text(
-                            info['subtitle'],
-                            style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.bold,
-                              color: isSelected ? info['color'] : Colors.grey,
+                          onTap: () {
+                            setState(() {
+                              _selectedCategory = category;
+                            });
+                          },
+                          child: Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: Column(
+                              children: [
+                                Icon(
+                                  info['icon'],
+                                  color: isSelected ? color : cs.onSurfaceVariant,
+                                  size: 20,
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  info['subtitle'],
+                                  style: tt.labelMedium?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                    color: isSelected ? color : cs.onSurfaceVariant,
+                                  ),
+                                  textAlign: TextAlign.center,
+                                ),
+                              ],
                             ),
-                            textAlign: TextAlign.center,
                           ),
-                        ],
+                        ),
                       ),
                     ),
                   ),
@@ -540,18 +562,12 @@ class _InvestmentsScreenState extends State<InvestmentsScreen> {
               children: [
                 Text(
                   categoryInfo['title'],
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                  ),
+                  style: tt.titleLarge,
                 ),
                 const SizedBox(height: 4),
                 Text(
                   categoryInfo['description'],
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: isDarkMode ? Colors.white70 : Colors.grey[600],
-                  ),
+                  style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
                 ),
                 const SizedBox(height: 16),
               ],
@@ -568,15 +584,12 @@ class _InvestmentsScreenState extends State<InvestmentsScreen> {
                         Icon(
                           Icons.search_off,
                           size: 64,
-                          color: isDarkMode ? Colors.grey[700] : Colors.grey[400],
+                          color: cs.outline,
                         ),
                         const SizedBox(height: 16),
                         Text(
                           'Nenhum investimento encontrado',
-                          style: TextStyle(
-                            fontSize: 16,
-                            color: isDarkMode ? Colors.grey[400] : Colors.grey[600],
-                          ),
+                          style: tt.bodyLarge?.copyWith(color: cs.onSurfaceVariant),
                         ),
                       ],
                     ),

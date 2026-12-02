@@ -1,13 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../models/financial_goal.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import 'dart:convert';
 import 'package:provider/provider.dart';
 import '../models/transaction.dart';
 import '../widgets/responsive.dart';
 import '../utils/money.dart';
 import '../widgets/keyboard_aware_sheet.dart';
+import '../theme/app_theme.dart';
 
 class FinancialGoalsScreen extends StatefulWidget {
   const FinancialGoalsScreen({Key? key}) : super(key: key);
@@ -50,10 +49,8 @@ class _FinancialGoalsScreenState extends State<FinancialGoalsScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Não foi possível carregar suas metas.'),
-            backgroundColor: Colors.red,
-          ),
+          appSnackBar(context, 'Não foi possível carregar suas metas.',
+              kind: AppFeedback.error),
         );
       }
     } finally {
@@ -96,10 +93,7 @@ class _FinancialGoalsScreenState extends State<FinancialGoalsScreen> {
               children: [
                 Text(
                   isEditing ? 'Editar meta' : 'Nova meta',
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                  ),
+                  style: Theme.of(context).textTheme.titleLarge,
                 ),
                 const SizedBox(height: 16),
                 
@@ -107,7 +101,6 @@ class _FinancialGoalsScreenState extends State<FinancialGoalsScreen> {
                   controller: _nameController,
                   decoration: const InputDecoration(
                     labelText: 'Nome da meta',
-                    border: OutlineInputBorder(),
                     prefixIcon: Icon(Icons.star_outline),
                   ),
                   validator: (value) {
@@ -123,7 +116,6 @@ class _FinancialGoalsScreenState extends State<FinancialGoalsScreen> {
                   controller: _targetAmountController,
                   decoration: const InputDecoration(
                     labelText: 'Valor a atingir (R\$)',
-                    border: OutlineInputBorder(),
                     prefixIcon: Icon(Icons.attach_money),
                   ),
                   keyboardType: TextInputType.number,
@@ -170,7 +162,6 @@ class _FinancialGoalsScreenState extends State<FinancialGoalsScreen> {
                   child: InputDecorator(
                     decoration: const InputDecoration(
                       labelText: 'Data limite (opcional)',
-                      border: OutlineInputBorder(),
                       prefixIcon: Icon(Icons.calendar_today),
                     ),
                     child: Text(
@@ -179,8 +170,8 @@ class _FinancialGoalsScreenState extends State<FinancialGoalsScreen> {
                           : 'Selecione uma data',
                       style: TextStyle(
                         color: _selectedDeadline != null
-                            ? Colors.black
-                            : Colors.grey[600],
+                            ? Theme.of(context).colorScheme.onSurface
+                            : Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                     ),
                   ),
@@ -191,7 +182,6 @@ class _FinancialGoalsScreenState extends State<FinancialGoalsScreen> {
                   controller: _descriptionController,
                   decoration: const InputDecoration(
                     labelText: 'Descrição (opcional)',
-                    border: OutlineInputBorder(),
                     prefixIcon: Icon(Icons.description),
                   ),
                   maxLines: 2,
@@ -232,9 +222,6 @@ class _FinancialGoalsScreenState extends State<FinancialGoalsScreen> {
                             Navigator.pop(context);
                           }
                         },
-                        style: ElevatedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                        ),
                         child: Text(isEditing ? 'Salvar' : 'Adicionar'),
                       ),
                     ),
@@ -246,9 +233,8 @@ class _FinancialGoalsScreenState extends State<FinancialGoalsScreen> {
                           _showDeleteConfirmation(goal);
                         },
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.red,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          backgroundColor: Theme.of(context).colorScheme.error,
+                          foregroundColor: Theme.of(context).colorScheme.onError,
                         ),
                         icon: const Icon(Icons.delete),
                         label: const Text('Excluir'),
@@ -298,7 +284,7 @@ class _FinancialGoalsScreenState extends State<FinancialGoalsScreen> {
               }
             },
             style: TextButton.styleFrom(
-              foregroundColor: Colors.red,
+              foregroundColor: Theme.of(context).colorScheme.error,
             ),
             child: const Text('Excluir'),
           ),
@@ -323,23 +309,23 @@ class _FinancialGoalsScreenState extends State<FinancialGoalsScreen> {
             Text(
               'Progresso: ${(goal.progressPercentage * 100).toStringAsFixed(0)}%',
               style: TextStyle(
-                color: Theme.of(context).primaryColor,
+                color: Theme.of(context).colorScheme.primary,
                 fontWeight: FontWeight.bold,
               ),
             ),
             const SizedBox(height: 8),
             Text(
-              'Falta: R\$ ${goal.remainingAmount.toStringAsFixed(2)}',
-              style: const TextStyle(
-                fontWeight: FontWeight.bold,
-              ),
+              'Falta: ${brl.format(goal.remainingAmount)}',
+              style: AppTypography.money(
+                  Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      )),
             ),
             const SizedBox(height: 16),
             TextField(
               controller: contributionController,
               decoration: const InputDecoration(
                 labelText: 'Valor (R\$)',
-                border: OutlineInputBorder(),
               ),
               keyboardType: TextInputType.number,
             ),
@@ -415,35 +401,26 @@ class _FinancialGoalsScreenState extends State<FinancialGoalsScreen> {
                       Icon(
                         Icons.flag_outlined,
                         size: 80,
-                        color: Colors.grey[400],
+                        color: Theme.of(context).colorScheme.outline,
                       ),
                       const SizedBox(height: 16),
-                      const Text(
+                      Text(
                         'Nenhuma meta ainda',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                        ),
+                        style: Theme.of(context).textTheme.titleMedium,
                       ),
                       const SizedBox(height: 8),
-                      const Text(
+                      Text(
                         'Crie metas para organizar suas economias',
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: Colors.grey,
-                        ),
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                              color:
+                                  Theme.of(context).colorScheme.onSurfaceVariant,
+                            ),
                       ),
                       const SizedBox(height: 24),
                       ElevatedButton.icon(
                         onPressed: () => _showGoalForm(),
                         icon: const Icon(Icons.add),
                         label: const Text('Criar meta'),
-                        style: ElevatedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 24,
-                            vertical: 12,
-                          ),
-                        ),
                       ),
                     ],
                   ),
@@ -465,15 +442,12 @@ class _FinancialGoalsScreenState extends State<FinancialGoalsScreen> {
                                   children: [
                                     Icon(
                                       Icons.flag,
-                                      color: Theme.of(context).primaryColor,
+                                      color: Theme.of(context).colorScheme.primary,
                                     ),
                                     const SizedBox(width: 8),
-                                    const Text(
+                                    Text(
                                       'Status',
-                                      style: TextStyle(
-                                        fontSize: 18,
-                                        fontWeight: FontWeight.bold,
-                                      ),
+                                      style: Theme.of(context).textTheme.titleMedium,
                                     ),
                                   ],
                                 ),
@@ -481,12 +455,6 @@ class _FinancialGoalsScreenState extends State<FinancialGoalsScreen> {
                                   onPressed: () => _showGoalForm(),
                                   icon: const Icon(Icons.add, size: 16),
                                   label: const Text('Novo'),
-                                  style: ElevatedButton.styleFrom(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 12,
-                                      vertical: 8,
-                                    ),
-                                  ),
                                 ),
                               ],
                             ),
@@ -497,17 +465,17 @@ class _FinancialGoalsScreenState extends State<FinancialGoalsScreen> {
                                 _buildStatusItem(
                                   'Total: ${goals.length}',
                                   Icons.flag_outlined,
-                                  Colors.blue,
+                                  Theme.of(context).colorScheme.primary,
                                 ),
                                 _buildStatusItem(
                                   'Ativos: ${goals.where((g) => !g.isCompleted).length}',
                                   Icons.play_arrow,
-                                  Colors.orange,
+                                  AppColors.of(context).warning,
                                 ),
                                 _buildStatusItem(
                                   'Concluídos: ${goals.where((g) => g.isCompleted).length}',
                                   Icons.check_circle_outline,
-                                  Colors.green,
+                                  AppColors.of(context).income,
                                 ),
                               ],
                             ),
@@ -523,16 +491,13 @@ class _FinancialGoalsScreenState extends State<FinancialGoalsScreen> {
                       children: [
                         Icon(
                           Icons.flag,
-                          color: Theme.of(context).primaryColor,
+                          color: Theme.of(context).colorScheme.primary,
                           size: 20,
                         ),
                         const SizedBox(width: 8),
-                        const Text(
+                        Text(
                           'Metas Ativas',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                          ),
+                          style: Theme.of(context).textTheme.titleMedium,
                         ),
                       ],
                     ),
@@ -553,16 +518,13 @@ class _FinancialGoalsScreenState extends State<FinancialGoalsScreen> {
                         children: [
                           Icon(
                             Icons.check_circle,
-                            color: Colors.green,
+                            color: AppColors.of(context).income,
                             size: 20,
                           ),
                           const SizedBox(width: 8),
-                          const Text(
+                          Text(
                             'Metas Concluídas',
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                            ),
+                            style: Theme.of(context).textTheme.titleMedium,
                           ),
                         ],
                       ),
@@ -580,6 +542,7 @@ class _FinancialGoalsScreenState extends State<FinancialGoalsScreen> {
       floatingActionButton: !_isLoading
           && goals.isNotEmpty
           ? FloatingActionButton(
+              tooltip: 'Nova meta',
               onPressed: () => _showGoalForm(),
               child: const Icon(Icons.add),
             )
@@ -590,6 +553,12 @@ class _FinancialGoalsScreenState extends State<FinancialGoalsScreen> {
   Widget _buildGoalCard(FinancialGoal goal) {
     final progressPercentage = goal.progressPercentage;
     final progressText = '${(progressPercentage * 100).toStringAsFixed(0)}%';
+    final cs = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
+    final app = AppColors.of(context);
+    final progressColor =
+        app.progressColor(progressPercentage, higherIsBetter: true);
+    final deadlineSoon = goal.deadline != null && (goal.daysLeft ?? 9999) < 30;
     
     return Card(
       margin: const EdgeInsets.only(bottom: 16),
@@ -605,7 +574,7 @@ class _FinancialGoalsScreenState extends State<FinancialGoalsScreen> {
                   Icon(
                     _getIconData(goal.iconName),
                     size: 32,
-                    color: Theme.of(context).primaryColor,
+                    color: cs.primary,
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -614,17 +583,13 @@ class _FinancialGoalsScreenState extends State<FinancialGoalsScreen> {
                       children: [
                         Text(
                           goal.name,
-                          style: const TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                          ),
+                          style: tt.titleMedium,
                         ),
                         if (goal.description.isNotEmpty)
                           Text(
                             goal.description,
-                            style: TextStyle(
-                              fontSize: 14,
-                              color: Colors.grey[600],
+                            style: tt.bodyMedium?.copyWith(
+                              color: cs.onSurfaceVariant,
                             ),
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
@@ -637,34 +602,39 @@ class _FinancialGoalsScreenState extends State<FinancialGoalsScreen> {
                     children: [
                       Text(
                         progressText,
-                        style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
-                          color: _getProgressColor(progressPercentage),
-                        ),
+                        style: tt.titleLarge?.copyWith(color: progressColor),
                       ),
                       if (goal.deadline != null)
-                        Text(
-                          goal.daysLeftText,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: (goal.daysLeft ?? 9999) < 30
-                                ? Colors.red
-                                : Colors.grey[600],
-                          ),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (deadlineSoon) ...[
+                              Icon(Icons.schedule, size: 14, color: app.warning),
+                              const SizedBox(width: 4),
+                            ],
+                            Text(
+                              goal.daysLeftText,
+                              style: tt.bodySmall?.copyWith(
+                                color: deadlineSoon
+                                    ? app.warning
+                                    : cs.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
                         ),
                     ],
                   ),
                 ],
               ),
               const SizedBox(height: 12),
-              LinearProgressIndicator(
-                value: progressPercentage,
-                backgroundColor: Colors.grey[200],
-                valueColor: AlwaysStoppedAnimation<Color>(
-                  _getProgressColor(progressPercentage),
+              Semantics(
+                label: 'Progresso da meta ${goal.name}: $progressText',
+                excludeSemantics: true,
+                child: LinearProgressIndicator(
+                  value: progressPercentage,
+                  valueColor: AlwaysStoppedAnimation<Color>(progressColor),
+                  minHeight: 8,
                 ),
-                minHeight: 8,
               ),
               const SizedBox(height: 12),
               Row(
@@ -674,12 +644,14 @@ class _FinancialGoalsScreenState extends State<FinancialGoalsScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Atual: R\$ ${goal.currentAmount.toStringAsFixed(2)}',
-                        style: const TextStyle(fontWeight: FontWeight.bold),
+                        'Atual: ${brl.format(goal.currentAmount)}',
+                        style: AppTypography.money(
+                            tt.bodyMedium?.copyWith(fontWeight: FontWeight.bold)),
                       ),
                       Text(
-                        'Meta: R\$ ${goal.targetAmount.toStringAsFixed(2)}',
-                        style: TextStyle(color: Colors.grey[600]),
+                        'Meta: ${brl.format(goal.targetAmount)}',
+                        style: AppTypography.money(
+                            tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
                       ),
                     ],
                   ),
@@ -687,12 +659,6 @@ class _FinancialGoalsScreenState extends State<FinancialGoalsScreen> {
                     onPressed: () => _showAddContributionDialog(goal),
                     icon: const Icon(Icons.add, size: 16),
                     label: const Text('Contribuir'),
-                    style: ElevatedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 8,
-                      ),
-                    ),
                   ),
                 ],
               ),
@@ -701,14 +667,6 @@ class _FinancialGoalsScreenState extends State<FinancialGoalsScreen> {
         ),
       ),
     );
-  }
-  
-  Color _getProgressColor(double percentage) {
-    if (percentage >= 1.0) return Colors.green;
-    if (percentage >= 0.7) return const Color(0xFF0CB288); // Teal
-    if (percentage >= 0.4) return Colors.blue;
-    if (percentage >= 0.2) return Colors.orange;
-    return Colors.red;
   }
   
   IconData _getIconData(String iconName) {
@@ -731,7 +689,7 @@ class _FinancialGoalsScreenState extends State<FinancialGoalsScreen> {
           width: 50,
           height: 50,
           decoration: BoxDecoration(
-            color: color.withOpacity(0.1),
+            color: color.withValues(alpha: 0.1),
             shape: BoxShape.circle,
           ),
           child: Icon(
@@ -743,10 +701,9 @@ class _FinancialGoalsScreenState extends State<FinancialGoalsScreen> {
         const SizedBox(height: 8),
         Text(
           text,
-          style: TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.bold,
-          ),
+          style: Theme.of(context)
+              .textTheme
+              .titleSmall,
         ),
       ],
     );

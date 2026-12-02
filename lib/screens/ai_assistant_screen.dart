@@ -3,10 +3,10 @@ import 'package:provider/provider.dart';
 import '../models/transaction.dart';
 import '../models/user_profile.dart';
 import '../models/financial_goal.dart';
-import 'package:intl/intl.dart';
 import '../widgets/responsive.dart';
 import '../utils/finance_math.dart';
 import '../utils/money.dart';
+import '../theme/app_theme.dart';
 
 class AIAssistantScreen extends StatefulWidget {
   const AIAssistantScreen({super.key});
@@ -886,7 +886,7 @@ class _AIAssistantScreenState extends State<AIAssistantScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
+    final cs = Theme.of(context).colorScheme;
     
     return Scaffold(
       appBar: AppBar(
@@ -894,7 +894,7 @@ class _AIAssistantScreenState extends State<AIAssistantScreen> {
           children: [
             Icon(
               Icons.psychology_alt,
-              color: isDarkMode ? Colors.blueAccent[100] : Colors.blue,
+              color: cs.primary,
             ),
             const SizedBox(width: 8),
             const Text(
@@ -925,9 +925,9 @@ class _AIAssistantScreenState extends State<AIAssistantScreen> {
                     ),
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                     decoration: BoxDecoration(
-                      color: isUser 
-                          ? (isDarkMode ? Colors.blue[700] : Colors.blue[100]) 
-                          : (isDarkMode ? Colors.grey[800] : Colors.grey[200]),
+                      color: isUser
+                          ? cs.primaryContainer
+                          : cs.surfaceContainerHighest,
                       borderRadius: BorderRadius.circular(16),
                     ),
                     child: Column(
@@ -936,9 +936,9 @@ class _AIAssistantScreenState extends State<AIAssistantScreen> {
                         Text(
                           message['message'] as String,
                           style: TextStyle(
-                            color: isUser 
-                                ? (isDarkMode ? Colors.white : Colors.black87) 
-                                : (isDarkMode ? Colors.white : Colors.black87),
+                            color: isUser
+                                ? cs.onPrimaryContainer
+                                : cs.onSurface,
                             fontSize: 15,
                           ),
                         ),
@@ -956,10 +956,10 @@ class _AIAssistantScreenState extends State<AIAssistantScreen> {
                                 child: Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                                   decoration: BoxDecoration(
-                                    color: isDarkMode ? Colors.blue[900] : Colors.blue[50],
+                                    color: cs.surfaceContainerLow,
                                     borderRadius: BorderRadius.circular(12),
                                     border: Border.all(
-                                      color: isDarkMode ? Colors.blue[700]! : Colors.blue[200]!,
+                                      color: cs.outline,
                                       width: 1,
                                     ),
                                   ),
@@ -967,7 +967,7 @@ class _AIAssistantScreenState extends State<AIAssistantScreen> {
                                     suggestion,
                                     style: TextStyle(
                                       fontSize: 12,
-                                      color: isDarkMode ? Colors.blue[200] : Colors.blue[800],
+                                      color: cs.primary,
                                     ),
                                   ),
                                 ),
@@ -992,7 +992,7 @@ class _AIAssistantScreenState extends State<AIAssistantScreen> {
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                   decoration: BoxDecoration(
-                    color: isDarkMode ? Colors.grey[800] : Colors.grey[200],
+                    color: cs.surfaceContainerHighest,
                     borderRadius: BorderRadius.circular(16),
                   ),
                   child: Row(
@@ -1008,7 +1008,7 @@ class _AIAssistantScreenState extends State<AIAssistantScreen> {
                               width: 8,
                               height: 8,
                               decoration: BoxDecoration(
-                                color: isDarkMode ? Colors.white : Colors.black54,
+                                color: cs.onSurfaceVariant,
                                 borderRadius: BorderRadius.circular(4),
                               ),
                             ),
@@ -1024,14 +1024,8 @@ class _AIAssistantScreenState extends State<AIAssistantScreen> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             decoration: BoxDecoration(
-              color: Theme.of(context).cardColor,
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.05),
-                  blurRadius: 5,
-                  offset: const Offset(0, -2),
-                ),
-              ],
+              color: AppColors.of(context).cardSurface,
+              border: Border(top: BorderSide(color: cs.outlineVariant)),
             ),
             child: Row(
               children: [
@@ -1040,24 +1034,16 @@ class _AIAssistantScreenState extends State<AIAssistantScreen> {
                     controller: _messageController,
                     decoration: InputDecoration(
                       hintText: 'Digite sua pergunta...',
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(24),
-                        borderSide: BorderSide.none,
-                      ),
-                      filled: true,
-                      fillColor: isDarkMode ? Colors.grey[850] : Colors.grey[200],
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                     ),
                     textInputAction: TextInputAction.send,
                     onSubmitted: (_) => _sendMessage(),
                   ),
                 ),
                 const SizedBox(width: 8),
-                FloatingActionButton(
+                IconButton.filled(
+                  tooltip: 'Enviar mensagem',
                   onPressed: _sendMessage,
-                  mini: true,
-                  backgroundColor: isDarkMode ? Colors.blue[700] : Colors.blue,
-                  child: const Icon(Icons.send, size: 20),
+                  icon: const Icon(Icons.send, size: 20),
                 ),
               ],
             ),

@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import '../models/investment.dart';
-import '../models/app_settings.dart';
 import '../widgets/responsive.dart';
 import '../models/transaction.dart';
+import '../theme/app_theme.dart';
 
 class PortfolioScreen extends StatefulWidget {
   const PortfolioScreen({super.key});
@@ -19,8 +19,9 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
   @override
   Widget build(BuildContext context) {
     final investmentModel = Provider.of<InvestmentModel>(context);
-    final appSettings = Provider.of<AppSettings>(context);
-    final isDarkMode = appSettings.isDarkMode;
+    final cs = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
+    final app = AppColors.of(context);
 
     final userInvestments = investmentModel.userInvestments;
     final totalInvested = investmentModel.getTotalInvested();
@@ -43,31 +44,21 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
                     width: double.infinity,
                     padding: const EdgeInsets.all(24),
                     decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: isDarkMode
-                            ? [Colors.blue[900]!, Colors.blue[700]!]
-                            : [Colors.blue[700]!, Colors.blue[500]!],
+                      color: app.cardSurface,
+                      border: Border(
+                        bottom: BorderSide(color: cs.outlineVariant),
                       ),
                     ),
                     child: Column(
                       children: [
-                        const Text(
+                        Text(
                           'Valor Total do Portfólio',
-                          style: TextStyle(
-                            color: Colors.white70,
-                            fontSize: 14,
-                          ),
+                          style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
                         ),
                         const SizedBox(height: 8),
                         Text(
                           _moneyFormat.format(totalCurrentValue),
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 36,
-                            fontWeight: FontWeight.bold,
-                          ),
+                          style: tt.displaySmall,
                         ),
                         const SizedBox(height: 16),
                         Row(
@@ -82,13 +73,13 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
                               'Lucro',
                               _moneyFormat.format(totalProfit),
                               Icons.trending_up,
-                              valueColor: totalProfit >= 0 ? Colors.greenAccent : Colors.redAccent,
+                              valueColor: totalProfit >= 0 ? app.income : app.expense,
                             ),
                             _buildSummaryItem(
                               'Retorno',
                               '${profitPercentage.toStringAsFixed(2)}%',
                               Icons.percent,
-                              valueColor: profitPercentage >= 0 ? Colors.greenAccent : Colors.redAccent,
+                              valueColor: profitPercentage >= 0 ? app.income : app.expense,
                             ),
                           ],
                         ),
@@ -102,12 +93,9 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
+                        Text(
                           'Distribuição por Categoria',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                          ),
+                          style: tt.titleMedium,
                         ),
                         const SizedBox(height: 12),
                         _buildCategoryDistribution(investmentModel),
@@ -121,12 +109,9 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
+                        Text(
                           'Seus Investimentos',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                          ),
+                          style: tt.titleMedium,
                         ),
                         const SizedBox(height: 12),
                         ListView.builder(
@@ -135,7 +120,7 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
                           itemCount: userInvestments.length,
                           itemBuilder: (context, index) {
                             final investment = userInvestments[index];
-                            return _buildInvestmentCard(investment, isDarkMode);
+                            return _buildInvestmentCard(investment);
                           },
                         ),
                         const SizedBox(height: 24),
@@ -149,6 +134,8 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
   }
 
   Widget _buildEmptyState() {
+    final cs = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(32.0),
@@ -158,34 +145,24 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
             Icon(
               Icons.account_balance_wallet_outlined,
               size: 100,
-              color: Colors.grey[400],
+              color: cs.outline,
             ),
             const SizedBox(height: 16),
             Text(
               'Seu portfólio está vazio',
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-                color: Colors.grey[600],
-              ),
+              style: tt.titleLarge?.copyWith(color: cs.onSurfaceVariant),
             ),
             const SizedBox(height: 8),
             Text(
               'Comece a investir para construir seu patrimônio',
               textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 14,
-                color: Colors.grey[500],
-              ),
+              style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
             ),
             const SizedBox(height: 24),
             ElevatedButton.icon(
               onPressed: () => Navigator.pop(context),
               icon: const Icon(Icons.add),
               label: const Text('Adicionar Investimento'),
-              style: ElevatedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-              ),
             ),
           ],
         ),
@@ -194,25 +171,23 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
   }
 
   Widget _buildSummaryItem(String label, String value, IconData icon, {Color? valueColor}) {
+    final cs = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
     return Column(
       children: [
-        Icon(icon, color: Colors.white70, size: 20),
+        Icon(icon, color: cs.onSurfaceVariant, size: 20),
         const SizedBox(height: 4),
         Text(
           label,
-          style: const TextStyle(
-            color: Colors.white70,
-            fontSize: 12,
-          ),
+          style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
         ),
         const SizedBox(height: 4),
         Text(
           value,
-          style: TextStyle(
-            color: valueColor ?? Colors.white,
-            fontSize: 16,
+          style: AppTypography.money(tt.titleMedium?.copyWith(
+            color: valueColor ?? cs.onSurface,
             fontWeight: FontWeight.bold,
-          ),
+          )),
         ),
       ],
     );
@@ -224,16 +199,18 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
 
     if (categoryTotals.isEmpty) return const SizedBox.shrink();
 
+    final tt = Theme.of(context).textTheme;
     final categories = {
-      'conservador': {'name': 'Conservador', 'color': Colors.green},
-      'moderado': {'name': 'Moderado', 'color': Colors.orange},
-      'arrojado': {'name': 'Arrojado', 'color': Colors.red},
+      'conservador': {'name': 'Conservador'},
+      'moderado': {'name': 'Moderado'},
+      'arrojado': {'name': 'Arrojado'},
     };
 
     return Column(
       children: categoryTotals.entries.map((entry) {
         final percentage = total > 0 ? (entry.value / total) * 100 : 0.0;
-        final categoryInfo = categories[entry.key] ?? {'name': entry.key, 'color': Colors.blue};
+        final categoryInfo = categories[entry.key] ?? {'name': entry.key};
+        final categoryColor = _categoryColor(entry.key);
         
         return Padding(
           padding: const EdgeInsets.only(bottom: 12.0),
@@ -249,20 +226,20 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
                         width: 12,
                         height: 12,
                         decoration: BoxDecoration(
-                          color: categoryInfo['color'] as Color,
+                          color: categoryColor,
                           shape: BoxShape.circle,
                         ),
                       ),
                       const SizedBox(width: 8),
                       Text(
                         categoryInfo['name'] as String,
-                        style: const TextStyle(fontWeight: FontWeight.w500),
+                        style: tt.bodyMedium?.copyWith(fontWeight: FontWeight.w500),
                       ),
                     ],
                   ),
                   Text(
                     '${percentage.toStringAsFixed(1)}%',
-                    style: const TextStyle(fontWeight: FontWeight.bold),
+                    style: tt.bodyMedium?.copyWith(fontWeight: FontWeight.bold),
                   ),
                 ],
               ),
@@ -271,8 +248,7 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
                 borderRadius: BorderRadius.circular(4),
                 child: LinearProgressIndicator(
                   value: percentage / 100,
-                  backgroundColor: Colors.grey[300],
-                  valueColor: AlwaysStoppedAnimation(categoryInfo['color'] as Color),
+                  valueColor: AlwaysStoppedAnimation(categoryColor),
                   minHeight: 8,
                 ),
               ),
@@ -283,26 +259,32 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
     );
   }
 
-  Widget _buildInvestmentCard(investment, bool isDarkMode) {
+  /// Cor de risco da categoria: baixo = entrada, médio = alerta, alto = saída.
+  Color _categoryColor(String category) {
+    final app = AppColors.of(context);
+    switch (category) {
+      case 'conservador':
+        return app.income;
+      case 'moderado':
+        return app.warning;
+      case 'arrojado':
+        return app.expense;
+      default:
+        return Theme.of(context).colorScheme.primary;
+    }
+  }
+
+  Widget _buildInvestmentCard(investment) {
+    final cs = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
+    final app = AppColors.of(context);
     final currentValue = investment.calculateCurrentValue();
     final profit = investment.calculateProfit();
     final profitPercentage = investment.calculateProfitPercentage();
     final isPositive = profit >= 0;
 
-    Color categoryColor;
-    switch (investment.category) {
-      case 'conservador':
-        categoryColor = Colors.green;
-        break;
-      case 'moderado':
-        categoryColor = Colors.orange;
-        break;
-      case 'arrojado':
-        categoryColor = Colors.red;
-        break;
-      default:
-        categoryColor = Colors.blue;
-    }
+    final Color categoryColor = _categoryColor(investment.category);
+    final Color returnColor = isPositive ? app.income : app.expense;
 
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
@@ -320,7 +302,7 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
                     width: 40,
                     height: 40,
                     decoration: BoxDecoration(
-                      color: categoryColor.withOpacity(0.2),
+                      color: categoryColor.withValues(alpha: 0.2),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Icon(
@@ -336,24 +318,19 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
                       children: [
                         Text(
                           investment.investmentName,
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                          ),
+                          style: tt.titleMedium,
                         ),
                         Text(
                           investment.institution,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: Colors.grey[600],
-                          ),
+                          style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
                         ),
                       ],
                     ),
                   ),
                   IconButton(
+                    tooltip: 'Remover investimento',
                     icon: const Icon(Icons.delete_outline, size: 20),
-                    color: Colors.red[400],
+                    color: cs.error,
                     onPressed: () => _confirmRemoveInvestment(investment),
                   ),
                 ],
@@ -367,17 +344,11 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
                     children: [
                       Text(
                         'Investido',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Colors.grey[600],
-                        ),
+                        style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
                       ),
                       Text(
                         _moneyFormat.format(investment.amount),
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                        ),
+                        style: AppTypography.money(tt.titleSmall),
                       ),
                     ],
                   ),
@@ -386,17 +357,11 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
                     children: [
                       Text(
                         'Valor Atual',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Colors.grey[600],
-                        ),
+                        style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
                       ),
                       Text(
                         _moneyFormat.format(currentValue),
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                        ),
+                        style: AppTypography.money(tt.titleSmall),
                       ),
                     ],
                   ),
@@ -405,25 +370,19 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
                     children: [
                       Text(
                         'Retorno',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Colors.grey[600],
-                        ),
+                        style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
                       ),
                       Row(
                         children: [
                           Icon(
                             isPositive ? Icons.arrow_upward : Icons.arrow_downward,
-                            color: isPositive ? Colors.green : Colors.red,
+                            color: returnColor,
                             size: 14,
                           ),
                           Text(
                             '${profitPercentage.toStringAsFixed(2)}%',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                              color: isPositive ? Colors.green : Colors.red,
-                            ),
+                            style: AppTypography.money(
+                                tt.titleSmall?.copyWith(color: returnColor)),
                           ),
                         ],
                       ),
@@ -485,11 +444,15 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
               const Divider(height: 20),
               _buildDetailRow('Valor Atual', investment.formattedCurrentValue),
               _buildDetailRow('Lucro', investment.formattedProfit,
-                  valueColor: investment.calculateProfit() >= 0 ? Colors.green : Colors.red),
+                  valueColor: investment.calculateProfit() >= 0
+                      ? AppColors.of(context).income
+                      : AppColors.of(context).expense),
               _buildDetailRow(
                 'Retorno',
                 '${investment.calculateProfitPercentage().toStringAsFixed(2)}%',
-                valueColor: investment.calculateProfitPercentage() >= 0 ? Colors.green : Colors.red,
+                valueColor: investment.calculateProfitPercentage() >= 0
+                    ? AppColors.of(context).income
+                    : AppColors.of(context).expense,
               ),
             ],
           ),
@@ -512,18 +475,13 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
         children: [
           Text(
             label,
-            style: TextStyle(
-              fontSize: 14,
-              color: Colors.grey[600],
-            ),
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant),
           ),
           Text(
             value,
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-              color: valueColor,
-            ),
+            style: AppTypography.money(
+                Theme.of(context).textTheme.titleSmall?.copyWith(color: valueColor)),
           ),
         ],
       ),
@@ -589,6 +547,11 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
               final investmentModel = Provider.of<InvestmentModel>(context, listen: false);
               final transactionModel = Provider.of<TransactionModel>(context, listen: false);
               final messenger = ScaffoldMessenger.of(context);
+              final snack = appSnackBar(
+                context,
+                'Investimento removido. ${investment.formattedAmount} voltaram para o saldo.',
+                kind: AppFeedback.success,
+              );
               Navigator.pop(context);
               await investmentModel.removeUserInvestment(investment.id!);
               // Estorna o valor aplicado: investir lançou uma despesa, então
@@ -601,16 +564,11 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
                 type: 'income',
                 description: 'Valor aplicado devolvido ao remover o investimento',
               ));
-              messenger.showSnackBar(
-                SnackBar(
-                  content: Text('Investimento removido. ${investment.formattedAmount} voltaram para o saldo.'),
-                  backgroundColor: Colors.green,
-                ),
-              );
+              messenger.showSnackBar(snack);
             },
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red,
-              foregroundColor: Colors.white,
+              backgroundColor: Theme.of(context).colorScheme.error,
+              foregroundColor: Theme.of(context).colorScheme.onError,
             ),
             child: const Text('Remover'),
           ),
