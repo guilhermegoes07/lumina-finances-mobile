@@ -7,6 +7,13 @@ class BankAccount {
   String accountType;
   double balance;
   String iconName;
+
+  /// Dia a que [balance] se refere ("saldo no começo do dia"). Lançamentos
+  /// ligados a esta conta com data a partir dele (até hoje) somam no saldo.
+  DateTime? balanceDate;
+
+  /// Banco para o leitor de extrato ('nubank', 'itau' ou null).
+  String? bankId;
   
   BankAccount({
     String? id,
@@ -15,6 +22,8 @@ class BankAccount {
     required this.accountType,
     this.balance = 0.0,
     this.iconName = 'account_balance',
+    this.balanceDate,
+    this.bankId,
   }) : id = id ?? _generateId();
   
   // Método simples para gerar IDs únicos
@@ -58,6 +67,9 @@ class BankAccount {
       'accountType': accountType,
       'balance': balance,
       'iconName': iconName,
+      if (balanceDate != null)
+        'balanceDate': balanceDate!.toIso8601String().substring(0, 10),
+      if (bankId != null) 'bankId': bankId,
     };
   }
   
@@ -70,6 +82,8 @@ class BankAccount {
       accountType: json['accountType'] as String,
       balance: (json['balance'] as num).toDouble(),
       iconName: json['iconName'] as String? ?? 'account_balance',
+      balanceDate: DateTime.tryParse('${json['balanceDate']}'),
+      bankId: json['bankId'] as String?,
     );
   }
   
@@ -80,6 +94,8 @@ class BankAccount {
     String? accountType,
     double? balance,
     String? iconName,
+    DateTime? balanceDate,
+    String? bankId,
   }) {
     return BankAccount(
       id: id,
@@ -88,6 +104,8 @@ class BankAccount {
       accountType: accountType ?? this.accountType,
       balance: balance ?? this.balance,
       iconName: iconName ?? this.iconName,
+      balanceDate: balanceDate ?? this.balanceDate,
+      bankId: bankId ?? this.bankId,
     );
   }
 } 

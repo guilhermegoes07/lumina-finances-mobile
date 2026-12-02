@@ -178,7 +178,9 @@ class TransactionModel extends ChangeNotifier {
   }
 
   /// Saldo de hoje: saldo inicial + o que já aconteceu (agendados não entram).
-  double get balance => ledger().currentBalance;
+  double get balance => Ledger(
+          today: DateTime.now(), transactions: _transactions, opening: _opening)
+      .currentBalance;
 
   double get totalIncome => incomes.fold(0.0, (sum, item) => sum + item.amount);
 
@@ -230,6 +232,8 @@ class TransactionModel extends ChangeNotifier {
   static void reset(BuildContext context) {
     final model = Provider.of<TransactionModel>(context, listen: false);
     model._transactions = [];
+    model._loadedKey = null;
+    model._readFailed = false;
     model._opening = null;
     model._recurrenceState = {};
     model.notifyListeners();
@@ -238,32 +242,18 @@ class TransactionModel extends ChangeNotifier {
   static const _storeName = 'transactions';
   UserDataRepository get _repo => UserDataRepository.instance;
 
-  Future<List<String>> _readRaw(String key) async {
-    try {
-      return await _repo.readList(key) ?? [];
-    } on SecureStoreException {
-      return [];
-    }
-  }
+  /// Chave do usuário cujos lançamentos estão em memória (null = nada lido).
+  String? _loadedKey;
+
+  /// A lista gravada não pôde ser decifrada: gravar por cima apagaria o
+  /// histórico, então as alterações ficam bloqueadas.
+  bool _readFailed = false;
+  bool get readFailed => _readFailed;
 
   static Transaction _withId(Transaction t, int id) => t.copyWith(id: id);
 
-  /// Garante que toda transação gravada tenha id (dados de versões antigas).
-  Future<void> migrateTransactionsAddIds() async {
-    final key = await _repo.userKey(_storeName);
-    if (key == null) return;
-    final loaded =
-        (await _readRaw(key)).map((j) => Transaction.fromMap(jsonDecode(j))).toList();
-    if (loaded.every((t) => t.id != null)) return;
-    var nextId = loaded
-            .map((t) => t.id ?? 0)
-            .fold<int>(0, (a, b) => a > b ? a : b) +
-        1;
-    final fixed = [
-      for (final t in loaded) t.id == null ? _withId(t, nextId++) : t,
-    ];
-    await _repo.writeList(key, fixed.map((t) => jsonEncode(t.toMap())).toList());
-  }
+  static int _maxId(Iterable<Transaction> ts) =>
+      ts.map((t) => t.id ?? 0).fold<int>(0, (a, b) => a > b ? a : b);
 
   Future<void> loadTransactions() async {
     // Se a sessão mudar (logout/login) durante a leitura, o resultado é de
@@ -271,15 +261,26 @@ class TransactionModel extends ChangeNotifier {
     final epoch = AuthService.sessionEpoch.value;
     final key = await _repo.userKey(_storeName);
     List<Transaction> loaded = [];
-    if (key != null) {
-      await migrateTransactionsAddIds();
-      loaded = (await _readRaw(key))
-          .map((j) => Transaction.fromMap(jsonDecode(j)))
-          .toList();
-    }
+    var failed = false;
+    var needsIds = false;
     OpeningBalance? opening;
     Map<String, String> recState = {};
     if (key != null) {
+      try {
+        loaded = (await _repo.readList(key) ?? [])
+            .map((j) => Transaction.fromMap(jsonDecode(j)))
+            .toList();
+      } on SecureStoreException {
+        failed = true;
+      }
+      // Lançamentos de versões antigas sem id ganham um (uma vez).
+      if (loaded.any((t) => t.id == null)) {
+        var nextId = _maxId(loaded) + 1;
+        loaded = [
+          for (final t in loaded) t.id == null ? _withId(t, nextId++) : t,
+        ];
+        needsIds = true;
+      }
       try {
         opening = OpeningBalance.fromJson(await _repo.readUserJson(_openingName));
         final raw = await _repo.readUserJson(_recurrenceName);
@@ -292,32 +293,40 @@ class TransactionModel extends ChangeNotifier {
     }
     if (AuthService.sessionEpoch.value != epoch) return;
     _transactions = loaded;
+    _loadedKey = key;
+    _readFailed = failed;
     _opening = opening;
     _recurrenceState = recState;
+    if (needsIds && key != null) await _persist(key);
+    notifyListeners();
+  }
+
+  /// Chave pronta para gravar: garante que a memória é do usuário logado.
+  Future<String?> _writableKey() async {
+    final key = await _repo.userKey(_storeName);
+    if (key == null) return null;
+    if (key != _loadedKey) await loadTransactions();
+    if (_readFailed || key != _loadedKey) return null;
+    return key;
+  }
+
+  Future<void> _persist(String key) => _repo.writeList(
+      key, _transactions.map((t) => jsonEncode(t.toMap())).toList());
+
+  Future<void> _commit(String key, List<Transaction> next) async {
+    _transactions = next;
+    await _persist(key);
     notifyListeners();
   }
 
   Future<void> addTransaction(Transaction transaction) async {
-    final key = await _repo.userKey(_storeName);
+    final key = await _writableKey();
     if (key == null) return;
-    final jsonList = await _readRaw(key);
-
-    // Gerar id incremental
-    int newId = 1;
-    if (_transactions.isNotEmpty) {
-      final ids = _transactions.where((t) => t.id != null).map((t) => t.id!).toList();
-      if (ids.isNotEmpty) {
-        newId = ids.reduce((a, b) => a > b ? a : b) + 1;
-      }
-    }
-    final transactionWithId = (transaction.id == null
-            ? _withId(transaction, newId)
+    final novo = (transaction.id == null
+            ? _withId(transaction, _maxId(_transactions) + 1)
             : transaction)
         .copyWith(createdAt: transaction.createdAt ?? DateTime.now());
-
-    jsonList.add(jsonEncode(transactionWithId.toMap()));
-    await _repo.writeList(key, jsonList);
-    await loadTransactions();
+    await _commit(key, [..._transactions, novo]);
   }
 
   /// Assinatura usada para não duplicar transações em importações repetidas.
@@ -336,21 +345,14 @@ class TransactionModel extends ChangeNotifier {
   /// poder desfazer a importação. Retorna quantas foram adicionadas.
   Future<int> addTransactions(List<Transaction> items,
       {String? importBatchId}) async {
-    final key = await _repo.userKey(_storeName);
+    final key = await _writableKey();
     if (key == null) return 0;
-    final jsonList = await _readRaw(key);
-
     final existing = _transactions.map(_signature).toSet();
-    final externalIds = _transactions
-        .map((t) => t.externalId)
-        .whereType<String>()
-        .toSet();
-    var nextId = _transactions
-            .map((t) => t.id ?? 0)
-            .fold<int>(0, (a, b) => a > b ? a : b) +
-        1;
+    final externalIds =
+        _transactions.map((t) => t.externalId).whereType<String>().toSet();
+    var nextId = _maxId(_transactions) + 1;
     final now = DateTime.now();
-    var added = 0;
+    final novos = <Transaction>[];
     for (final t in items) {
       final ext = t.externalId;
       if (ext != null) {
@@ -358,66 +360,40 @@ class TransactionModel extends ChangeNotifier {
       } else if (!existing.add(_signature(t))) {
         continue;
       }
-      final novo = t.copyWith(
+      novos.add(t.copyWith(
         id: nextId++,
         importBatchId: importBatchId ?? t.importBatchId,
         createdAt: t.createdAt ?? now,
-      );
-      jsonList.add(jsonEncode(novo.toMap()));
-      added++;
+      ));
     }
-    if (added > 0) {
-      await _repo.writeList(key, jsonList);
-      await loadTransactions();
-    }
-    return added;
+    if (novos.isNotEmpty) await _commit(key, [..._transactions, ...novos]);
+    return novos.length;
   }
 
   /// Desfaz uma importação: apaga todos os lançamentos do lote.
   Future<int> deleteBatch(String importBatchId) async {
-    final key = await _repo.userKey(_storeName);
+    final key = await _writableKey();
     if (key == null) return 0;
-    final jsonList = await _readRaw(key);
-    final kept = <String>[];
-    var removed = 0;
-    for (final j in jsonList) {
-      if (Transaction.fromMap(jsonDecode(j)).importBatchId == importBatchId) {
-        removed++;
-      } else {
-        kept.add(j);
-      }
-    }
-    if (removed > 0) {
-      await _repo.writeList(key, kept);
-      await loadTransactions();
-    }
+    final kept =
+        _transactions.where((t) => t.importBatchId != importBatchId).toList();
+    final removed = _transactions.length - kept.length;
+    if (removed > 0) await _commit(key, kept);
     return removed;
   }
 
   Future<void> updateTransaction(Transaction transaction) async {
-    final key = await _repo.userKey(_storeName);
+    final key = await _writableKey();
     if (key == null) return;
-    final jsonList = await _readRaw(key);
-    final index = jsonList
-        .indexWhere((j) => Transaction.fromMap(jsonDecode(j)).id == transaction.id);
-    if (index != -1) {
-      jsonList[index] = jsonEncode(transaction.toMap());
-      await _repo.writeList(key, jsonList);
-      await loadTransactions();
-    }
+    final i = _transactions.indexWhere((t) => t.id == transaction.id);
+    if (i == -1) return;
+    await _commit(key, [..._transactions]..[i] = transaction);
   }
 
   Future<void> deleteTransaction(int id) async {
-    final key = await _repo.userKey(_storeName);
+    final key = await _writableKey();
     if (key == null) return;
-    final jsonList = await _readRaw(key);
-    final index =
-        jsonList.indexWhere((j) => Transaction.fromMap(jsonDecode(j)).id == id);
-    if (index != -1) {
-      jsonList.removeAt(index);
-      await _repo.writeList(key, jsonList);
-      await loadTransactions();
-    }
+    final kept = _transactions.where((t) => t.id != id).toList();
+    if (kept.length != _transactions.length) await _commit(key, kept);
   }
 
   List<Transaction> getTransactionsByPeriod({

@@ -160,18 +160,33 @@ class Ledger {
   }
 
   /// Saldo no fim de cada mês de [from] até [to] (inclusive).
+  ///
+  /// Ordena uma vez e acumula (O(n log n)), para aguentar anos de histórico.
   List<BalancePoint> monthEndSeries(DateTime from, DateTime to) {
+    List<Transaction> ordenar(Iterable<Transaction> ts) =>
+        ts.where(_countsForBalance).toList()
+          ..sort((a, b) => a.date.compareTo(b.date));
+    final reais = ordenar(transactions);
+    final projetadas = ordenar(projections);
+    var iReal = 0, iProj = 0;
+    var saldoReal = _openingAmount;
+    var somaProj = 0.0;
+
     final out = <BalancePoint>[];
     var m = DateTime(from.year, from.month);
     final last = DateTime(to.year, to.month);
     while (!m.isAfter(last)) {
       final fim = endOfMonth(m);
+      while (iReal < reais.length && !dateOnly(reais[iReal].date).isAfter(fim)) {
+        saldoReal += reais[iReal++].signedAmount;
+      }
+      while (iProj < projetadas.length &&
+          !dateOnly(projetadas[iProj].date).isAfter(fim)) {
+        somaProj += projetadas[iProj++].signedAmount;
+      }
       final projected = fim.isAfter(today);
-      out.add(BalancePoint(
-        m,
-        balanceAt(fim, includeProjections: projected),
-        projected: projected,
-      ));
+      out.add(BalancePoint(m, projected ? saldoReal + somaProj : saldoReal,
+          projected: projected));
       m = DateTime(m.year, m.month + 1);
     }
     return out;
