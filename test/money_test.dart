@@ -41,4 +41,18 @@ void main() {
       expect(validateMoney('0', allowZero: true), isNull);
     });
   });
+
+  group('parseBrDate', () {
+    final hoje = DateTime(2026, 12, 2);
+    test('formatos aceitos', () {
+      expect(parseBrDate('05/11', today: hoje), DateTime(2026, 11, 5));
+      expect(parseBrDate('5/1/27', today: hoje), DateTime(2027, 1, 5));
+      expect(parseBrDate('31-12-2019', today: hoje), DateTime(2019, 12, 31));
+    });
+    test('datas impossíveis', () {
+      expect(parseBrDate('31/02/2026'), isNull);
+      expect(parseBrDate('13/13'), isNull);
+      expect(parseBrDate('ontem'), isNull);
+    });
+  });
 }

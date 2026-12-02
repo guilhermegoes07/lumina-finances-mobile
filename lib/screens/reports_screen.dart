@@ -1,3 +1,4 @@
+import 'package:intl/intl.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'dart:io';
@@ -29,23 +30,33 @@ class _ReportsScreenState extends State<ReportsScreen> {
     _setPeriod('1M');
   }
 
-  void _setPeriod(String period) {
+  /// Deslocamento em meses do fim do período em relação ao mês atual
+  /// (negativo = passado, positivo = meses futuros com agendados).
+  int _offset = 0;
+
+  static const _meses = {'1M': 1, '3M': 3, '6M': 6, '1A': 12};
+
+  void _setPeriod(String period, {int? offset}) {
     final now = DateTime.now();
-    DateTime start;
-    if (period == '1M') {
-      start = DateTime(now.year, now.month, 1);
-    } else if (period == '3M') {
-      start = DateTime(now.year, now.month - 2, 1);
-    } else if (period == '6M') {
-      start = DateTime(now.year, now.month - 5, 1);
-    } else {
-      start = DateTime(now.year, now.month - 11, 1); // 12 meses incluindo o atual
-    }
+    final o = offset ?? _offset;
+    final fim = DateTime(now.year, now.month + o);
+    final n = _meses[period] ?? 1;
     setState(() {
       _selectedPeriod = period;
-      _startDate = start;
-      _endDate = DateTime(now.year, now.month + 1, 0);
+      _offset = o;
+      _startDate = DateTime(fim.year, fim.month - (n - 1), 1);
+      _endDate = DateTime(fim.year, fim.month + 1, 0);
     });
+  }
+
+  String get _periodLabel {
+    String mes(DateTime d) {
+      final t = DateFormat.yMMMM('pt_BR').format(d);
+      return t[0].toUpperCase() + t.substring(1);
+    }
+    if (_selectedPeriod == '1M') return mes(_startDate);
+    final f = DateFormat('MMM/yy', 'pt_BR');
+    return '${f.format(_startDate)} – ${f.format(_endDate)}';
   }
 
   /// SnackBar padronizado (cores do tema). Só mostra se a tela ainda existe.
@@ -235,6 +246,26 @@ class _ReportsScreenState extends State<ReportsScreen> {
               showSelectedIcon: false,
               onSelectionChanged: (sel) => _setPeriod(sel.first),
             ),
+          ),
+          Row(
+            children: [
+              IconButton(
+                tooltip: 'Período anterior',
+                onPressed: () => _setPeriod(_selectedPeriod, offset: _offset - 1),
+                icon: const Icon(Icons.chevron_left),
+              ),
+              Expanded(
+                child: Text(_periodLabel,
+                    textAlign: TextAlign.center, style: tt.titleSmall),
+              ),
+              IconButton(
+                tooltip: 'Próximo período',
+                onPressed: _offset >= 12
+                    ? null
+                    : () => _setPeriod(_selectedPeriod, offset: _offset + 1),
+                icon: const Icon(Icons.chevron_right),
+              ),
+            ],
           ),
           const SizedBox(height: AppSpacing.lg),
 

@@ -350,8 +350,11 @@ class TransactionModel extends ChangeNotifier {
   /// existem: mesmo identificador do banco (FITID) quando há, senão mesma
   /// assinatura. Com [importBatchId], todas ficam marcadas com o lote para
   /// poder desfazer a importação. Retorna quantas foram adicionadas.
+  ///
+  /// [dedupe] false grava tudo (entrada em lote digitada: dois cafés iguais
+  /// no mesmo dia são dois gastos de verdade).
   Future<int> addTransactions(List<Transaction> items,
-      {String? importBatchId}) async {
+      {String? importBatchId, bool dedupe = true}) async {
     final key = await _writableKey();
     if (key == null) return 0;
     final existing = _transactions.map(_signature).toSet();
@@ -362,7 +365,9 @@ class TransactionModel extends ChangeNotifier {
     final novos = <Transaction>[];
     for (final t in items) {
       final ext = t.externalId;
-      if (ext != null) {
+      if (!dedupe) {
+        // sem checagem
+      } else if (ext != null) {
         if (!externalIds.add(ext)) continue;
       } else if (!existing.add(_signature(t))) {
         continue;

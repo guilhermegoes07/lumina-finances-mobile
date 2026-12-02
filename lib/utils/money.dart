@@ -37,3 +37,20 @@ String? validateMoney(String? input, {bool allowZero = false}) {
   if (!allowZero && v <= 0) return 'O valor deve ser maior que zero';
   return null;
 }
+
+/// Data digitada em pt-BR: "dd/mm", "dd/mm/aa" ou "dd/mm/aaaa" (também com
+/// "-" ou "."). Sem ano, usa o ano de [today]. Retorna null se inválida.
+DateTime? parseBrDate(String? input, {DateTime? today}) {
+  final m = RegExp(r'^\s*(\d{1,2})[/\-.](\d{1,2})(?:[/\-.](\d{2}|\d{4}))?\s*$')
+      .firstMatch(input ?? '');
+  if (m == null) return null;
+  final d = int.parse(m.group(1)!);
+  final mo = int.parse(m.group(2)!);
+  final hoje = today ?? DateTime.now();
+  var y = m.group(3) == null ? hoje.year : int.parse(m.group(3)!);
+  if (m.group(3) != null && m.group(3)!.length == 2) y += 2000;
+  if (mo < 1 || mo > 12 || d < 1) return null;
+  final r = DateTime(y, mo, d);
+  if (r.month != mo || r.day != d) return null; // 31/02 etc.
+  return r;
+}

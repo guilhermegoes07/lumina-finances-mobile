@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../widgets/opening_balance_dialog.dart';
+import 'import/batch_entry_screen.dart';
+import 'import/import_history_screen.dart';
 import '../models/bank_account_model.dart';
 import '../models/app_settings.dart';
 import '../models/user_profile.dart';
@@ -312,6 +314,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 Provider.of<TransactionModel>(context).openingBalance)),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => showOpeningBalanceDialog(context),
+          ),
+
+          // Histórico: lançar vários e importações
+          ListTile(
+            leading: const Icon(Icons.playlist_add),
+            title: const Text('Lançar vários'),
+            subtitle: const Text('Histórico de meses passados ou contas futuras'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const BatchEntryScreen()),
+            ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.history),
+            title: const Text('Importações'),
+            subtitle: const Text('Ver e desfazer importações'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const ImportHistoryScreen()),
+            ),
           ),
 
           // Limites de Gastos
