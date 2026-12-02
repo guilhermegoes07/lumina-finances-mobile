@@ -193,7 +193,7 @@ class _DashboardScreenState extends State<DashboardScreen>
             padding:
                 const EdgeInsets.only(left: 0.8), // Aproximadamente 0.05rem
             child: Text(
-              'Metas Financeiras',
+              'Metas',
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
@@ -321,7 +321,7 @@ class _DashboardScreenState extends State<DashboardScreen>
               padding:
                   const EdgeInsets.only(left: 0.8), // Aproximadamente 0.05rem
               child: Text(
-                'Gráfico de Linha - Evolução Mensal',
+                'Evolução do saldo',
                 style: TextStyle(
                   fontWeight: FontWeight.bold,
                   fontSize: 14,
@@ -734,7 +734,7 @@ class _DashboardScreenState extends State<DashboardScreen>
           ),
           const SizedBox(height: 16),
           const Text(
-            'Nenhuma meta financeira definida',
+            'Nenhuma meta ainda',
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.bold,
@@ -859,7 +859,7 @@ class _DashboardScreenState extends State<DashboardScreen>
           ),
           const SizedBox(height: 16),
           const Text(
-            'Nenhuma transação registrada',
+            'Nenhum lançamento ainda',
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.bold,
@@ -867,7 +867,7 @@ class _DashboardScreenState extends State<DashboardScreen>
           ),
           const SizedBox(height: 8),
           Text(
-            'Comece a registrar suas receitas e despesas',
+            'Registre seu último gasto e veja seu saldo de verdade.',
             textAlign: TextAlign.center,
             style:
                 TextStyle(color: isDarkMode ? Colors.grey[400] : Colors.grey),
@@ -886,7 +886,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                 borderRadius: BorderRadius.circular(8),
               ),
             ),
-            child: const Text('Adicionar transação'),
+            child: const Text('Registrar gasto'),
           ),
         ],
       ),

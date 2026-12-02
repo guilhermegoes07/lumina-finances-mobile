@@ -50,7 +50,7 @@ class _FinancialGoalsScreenState extends State<FinancialGoalsScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Erro ao carregar objetivos: $e'),
+            content: Text('Não foi possível carregar suas metas.'),
             backgroundColor: Colors.red,
           ),
         );
@@ -93,7 +93,7 @@ class _FinancialGoalsScreenState extends State<FinancialGoalsScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  isEditing ? 'Editar Objetivo' : 'Novo Objetivo',
+                  isEditing ? 'Editar meta' : 'Nova meta',
                   style: const TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.bold,
@@ -104,7 +104,7 @@ class _FinancialGoalsScreenState extends State<FinancialGoalsScreen> {
                 TextFormField(
                   controller: _nameController,
                   decoration: const InputDecoration(
-                    labelText: 'Nome do objetivo',
+                    labelText: 'Nome da meta',
                     border: OutlineInputBorder(),
                     prefixIcon: Icon(Icons.star_outline),
                   ),
@@ -266,10 +266,10 @@ class _FinancialGoalsScreenState extends State<FinancialGoalsScreen> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Excluir Objetivo'),
+        title: const Text('Excluir meta'),
         content: Text(goal.currentAmount > 0
-            ? 'Tem certeza que deseja excluir o objetivo "${goal.name}"? ${brl.format(goal.currentAmount)} já guardados voltam para o seu saldo.'
-            : 'Tem certeza que deseja excluir o objetivo "${goal.name}"?'),
+            ? 'Tem certeza que deseja excluir a meta "${goal.name}"? ${brl.format(goal.currentAmount)} já guardados voltam para o seu saldo.'
+            : 'Tem certeza que deseja excluir a meta "${goal.name}"?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
@@ -315,7 +315,7 @@ class _FinancialGoalsScreenState extends State<FinancialGoalsScreen> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Objetivo: ${goal.name}'),
+            Text('Meta: ${goal.name}'),
             const SizedBox(height: 8),
             Text(
               'Progresso: ${(goal.progressPercentage * 100).toStringAsFixed(0)}%',
@@ -398,7 +398,7 @@ class _FinancialGoalsScreenState extends State<FinancialGoalsScreen> {
     
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Objetivos Financeiros'),
+        title: const Text('Metas'),
       ),
       body: ResponsiveCenter(maxWidth: 720, child: _isLoading
           ? const Center(
@@ -416,7 +416,7 @@ class _FinancialGoalsScreenState extends State<FinancialGoalsScreen> {
                       ),
                       const SizedBox(height: 16),
                       const Text(
-                        'Nenhum objetivo cadastrado',
+                        'Nenhuma meta ainda',
                         style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.bold,
@@ -424,7 +424,7 @@ class _FinancialGoalsScreenState extends State<FinancialGoalsScreen> {
                       ),
                       const SizedBox(height: 8),
                       const Text(
-                        'Crie objetivos para organizar suas economias',
+                        'Crie metas para organizar suas economias',
                         style: TextStyle(
                           fontSize: 14,
                           color: Colors.grey,
@@ -434,7 +434,7 @@ class _FinancialGoalsScreenState extends State<FinancialGoalsScreen> {
                       ElevatedButton.icon(
                         onPressed: () => _showGoalForm(),
                         icon: const Icon(Icons.add),
-                        label: const Text('Criar Objetivo'),
+                        label: const Text('Criar meta'),
                         style: ElevatedButton.styleFrom(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 24,

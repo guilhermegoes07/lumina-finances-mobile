@@ -17,8 +17,9 @@ class DatabaseService {
     
     return openDatabase(
       path,
-      version: 1,
+      version: 2,
       onCreate: _createDatabase,
+      onUpgrade: _upgradeDatabase,
     );
   }
 
@@ -67,6 +68,23 @@ class DatabaseService {
     await _insertDefaultCategories(db);
   }
 
+  static const Map<String, dynamic> _outrosDespesa = {
+    'name': 'Outros',
+    'type': 'expense',
+    'icon': 'more_horiz',
+    'color': 0xFF9E9E9E,
+  };
+
+  /// v2: "Outros" também nas categorias de saída (instalações existentes).
+  static Future<void> _upgradeDatabase(
+      Database db, int oldVersion, int newVersion) async {
+    if (oldVersion < 2) {
+      final existe = await db.query('categories',
+          where: 'name = ? AND type = ?', whereArgs: ['Outros', 'expense']);
+      if (existe.isEmpty) await db.insert('categories', _outrosDespesa);
+    }
+  }
+
   static Future<void> _insertDefaultCategories(Database db) async {
     List<Map<String, dynamic>> expenseCategories = [
       {'name': 'Alimentação', 'type': 'expense', 'icon': 'restaurant', 'color': 0xFFFF5252},
@@ -76,6 +94,7 @@ class DatabaseService {
       {'name': 'Saúde', 'type': 'expense', 'icon': 'favorite', 'color': 0xFFFF9800},
       {'name': 'Educação', 'type': 'expense', 'icon': 'school', 'color': 0xFF795548},
       {'name': 'Compras', 'type': 'expense', 'icon': 'shopping_cart', 'color': 0xFFE91E63},
+      _outrosDespesa,
     ];
 
     List<Map<String, dynamic>> incomeCategories = [
