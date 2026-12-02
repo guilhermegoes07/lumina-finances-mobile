@@ -58,6 +58,13 @@ dependencies:
   # registrar v1 (removido do Flutter) no Android.
   file_picker: ^8.3.7
   share_plus: ^7.2.1
+  # Leitura de extrato no aparelho (lib/import/text_extraction.dart).
+  # pdfrx 3.0.0 é a última que aceita Dart 3.13 (3.0.1+ exige 3.14).
+  pdfrx: ^3.0.0
+  image_picker: ^1.2.4
+  # OCR nativo (Vision no iOS/macOS, ML Kit embutido no Android): canal lumina/ocr.
+  lumina_ocr:
+    path: packages/lumina_ocr
 
 # Overrides para compatibilidade com Flutter 3.4x / Dart 3.1x (dependências transitivas antigas não compilam).
 dependency_overrides:

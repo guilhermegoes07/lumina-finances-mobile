@@ -1,0 +1,28 @@
+name: lumina_ocr
+description: >-
+  OCR no aparelho para o Lumina Finances (Apple Vision no iOS/macOS, ML Kit
+  com modelo latino embutido no Android). Expõe o canal `lumina/ocr`; o lado
+  Dart fica em lib/import/text_extraction.dart do app.
+version: 0.1.0
+publish_to: 'none'
+
+environment:
+  sdk: '>=3.3.4 <4.0.0'
+  flutter: '>=3.22.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: br.com.lumina.lumina_ocr
+        pluginClass: LuminaOcrPlugin
+      ios:
+        pluginClass: LuminaOcrPlugin
+        sharedDarwinSource: true
+      macos:
+        pluginClass: LuminaOcrPlugin
+        sharedDarwinSource: true

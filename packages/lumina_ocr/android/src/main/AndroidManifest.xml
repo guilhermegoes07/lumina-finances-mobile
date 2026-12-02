@@ -1,0 +1,21 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <!-- O ML Kit, mesmo com o modelo embutido, traz o datatransport (Firelog),
+         que grava métricas de uso do SDK (FIREBASE_ML_SDK) e agenda envio para
+         firebaselogging.googleapis.com. O produto exige OCR sem rede, então:
+         1. remove o backend de envio (CCT): sem backend, o uploader descarta
+            os eventos em vez de enviar;
+         2. remove a permissão INTERNET que só ele declarava.
+         ACCESS_NETWORK_STATE fica: não dá acesso à rede, e sem ela o
+         agendador do datatransport lança SecurityException (visto no
+         emulador, API 37).
+         Os marcadores valem só para manifestos de prioridade menor (as
+         dependências deste plugin); se o app declarar INTERNET por conta
+         própria (debug do Flutter, sincronização futura), a dele fica. -->
+    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+    <application>
+        <service
+            android:name="com.google.android.datatransport.runtime.backends.TransportBackendDiscovery"
+            tools:node="remove" />
+    </application>
+</manifest>
