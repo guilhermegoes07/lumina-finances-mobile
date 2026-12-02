@@ -1,10 +1,16 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:crypto/crypto.dart';
+import '../security/user_data_repository.dart';
 
 class AuthService {
-  static const String usersKey = 'users';
-  static const String loggedUserKey = 'loggedUserEmail';
+  static const String usersKey = UserDataRepository.usersKey;
+  static const String loggedUserKey = UserDataRepository.loggedUserKey;
+
+  /// Incrementado a cada login/logout. Loads assíncronos comparam o valor
+  /// antes e depois para descartar dados de uma sessão que já acabou.
+  static final ValueNotifier<int> sessionEpoch = ValueNotifier<int>(0);
 
   static String _hashPassword(String password) {
     final bytes = utf8.encode(password);
@@ -12,18 +18,11 @@ class AuthService {
     return digest.toString();
   }
 
-  static Future<List<Map<String, dynamic>>> getAllUsers() async {
-    final prefs = await SharedPreferences.getInstance();
-    final usersJson = prefs.getString(usersKey);
-    if (usersJson == null) return [];
-    final List<dynamic> usersList = jsonDecode(usersJson);
-    return usersList.cast<Map<String, dynamic>>();
-  }
+  static Future<List<Map<String, dynamic>>> getAllUsers() =>
+      UserDataRepository.instance.readUsers();
 
-  static Future<void> _saveUsers(List<Map<String, dynamic>> users) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(usersKey, jsonEncode(users));
-  }
+  static Future<void> _saveUsers(List<Map<String, dynamic>> users) =>
+      UserDataRepository.instance.writeUsers(users);
 
   static Future<bool> register({
     required String name,
@@ -64,6 +63,7 @@ class AuthService {
   static Future<void> logout() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(loggedUserKey);
+    sessionEpoch.value++;
   }
 
   static Future<Map<String, dynamic>?> getCurrentUser() async {
@@ -100,5 +100,6 @@ class AuthService {
   static Future<void> _setLoggedUser(String email) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(loggedUserKey, email);
+    sessionEpoch.value++;
   }
 }

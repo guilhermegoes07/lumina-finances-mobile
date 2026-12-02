@@ -45,6 +45,9 @@ dependencies:
   path_provider: ^2.1.2
   csv: ^5.1.1
   crypto: ^3.0.3
+  cryptography: ^2.9.0
+  cryptography_flutter: ^2.3.4
+  flutter_secure_storage: ^11.2.0
   fl_chart: ^1.0.0
   pdf: ^3.10.7
   printing: ^5.11.1

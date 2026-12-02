@@ -1,7 +1,8 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import 'helpers/seed.dart';
 import 'package:lumina_finances/models/transaction.dart';
 
 String _tx(int id, DateTime d, double v, String cat, String type) =>
@@ -13,7 +14,7 @@ void main() {
   test('gasto do mês por categoria soma só saídas do mês e da categoria',
       () async {
     const e = 'a@teste.dev';
-    SharedPreferences.setMockInitialValues({
+    await seedLegacyPrefs({
       'users': jsonEncode([
         {'name': 'A', 'email': e, 'passwordHash': '', 'profileType': 'Pessoal'}
       ]),

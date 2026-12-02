@@ -6,6 +6,8 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'helpers/seed.dart';
+
 import 'package:lumina_finances/models/financial_goal.dart';
 import 'package:lumina_finances/models/investment.dart';
 import 'package:lumina_finances/models/transaction.dart';
@@ -47,7 +49,7 @@ void main() {
   group('Filtro por mês', () {
     test('inclui transações do dia 1 e do último dia, exclui o mês seguinte',
         () async {
-      SharedPreferences.setMockInitialValues({
+      await seedLegacyPrefs({
         'users': '[${_user(_a)}]',
         'loggedUserEmail': _a,
         'transactions_$_a': [
@@ -81,7 +83,7 @@ void main() {
         icon: 'bank',
         color: 'blue',
       );
-      SharedPreferences.setMockInitialValues({
+      await seedLegacyPrefs({
         'users': '[${_user(_a)},${_user(_b)}]',
         'loggedUserEmail': _a,
         'investments_$_a': [jsonEncode(inv.toMap())],
@@ -117,7 +119,7 @@ void main() {
   group('Perfil', () {
     test('nome e avatar editados persistem no registro lido pelo login',
         () async {
-      SharedPreferences.setMockInitialValues({
+      await seedLegacyPrefs({
         'users': '[${_user(_a)}]',
         'loggedUserEmail': _a,
       });
@@ -132,7 +134,7 @@ void main() {
   group('Atalhos Entradas/Saídas do dashboard', () {
     testWidgets('abrem "Adicionar Transação", não "Editar Transação"',
         (tester) async {
-      SharedPreferences.setMockInitialValues({
+      await seedLegacyPrefs({
         'users': '[${_user(_a)}]',
         'loggedUserEmail': _a,
       });

@@ -9,9 +9,16 @@ import 'models/transaction.dart';
 import 'models/financial_goal.dart';
 import 'models/investment.dart';
 import 'services/database_service.dart';
+import 'package:cryptography_flutter/cryptography_flutter.dart';
+import 'security/security_bootstrap.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // AES-GCM nativo (Keystore/CryptoKit) quando disponível.
+  FlutterCryptography.enable();
+
+  // DEK + migração dos dados em claro para o armazenamento cifrado.
+  await SecurityBootstrap.run();
 
   // Inicializar banco de dados
   await DatabaseService.initDatabase();

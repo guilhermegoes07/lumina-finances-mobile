@@ -1,7 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'dart:math';
 import '../services/auth_service.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import '../security/secure_store.dart';
+import '../security/user_data_repository.dart';
 import 'dart:convert';
 import 'package:provider/provider.dart';
 import 'package:flutter/material.dart';
@@ -198,57 +199,62 @@ class FinancialGoalModel extends ChangeNotifier {
     model.notifyListeners();
   }
 
-  Future<String?> _getUserKey() async {
-    final user = await AuthService.getCurrentUser();
-    if (user == null || user['email'] == null) return null;
-    return 'goals_${user['email']}';
+  static const _storeName = 'goals';
+  UserDataRepository get _repo => UserDataRepository.instance;
+
+  Future<List<String>> _readRaw(String key) async {
+    try {
+      return await _repo.readList(key) ?? [];
+    } on SecureStoreException {
+      return [];
+    }
   }
 
   Future<void> loadGoals() async {
-    final key = await _getUserKey();
-    if (key == null) {
-      _goals = [];
-      notifyListeners();
-      return;
-    }
-    final prefs = await SharedPreferences.getInstance();
-    final jsonList = prefs.getStringList(key) ?? [];
-    _goals = jsonList.map((json) => FinancialGoal.fromJson(jsonDecode(json))).toList();
+    // Descarta o resultado se a sessão mudou durante a leitura.
+    final epoch = AuthService.sessionEpoch.value;
+    final key = await _repo.userKey(_storeName);
+    final loaded = key == null
+        ? <FinancialGoal>[]
+        : (await _readRaw(key))
+            .map((json) => FinancialGoal.fromJson(jsonDecode(json)))
+            .toList();
+    if (AuthService.sessionEpoch.value != epoch) return;
+    _goals = loaded;
     notifyListeners();
   }
 
   Future<void> addGoal(FinancialGoal goal) async {
-    final key = await _getUserKey();
+    final key = await _repo.userKey(_storeName);
     if (key == null) return;
-    final prefs = await SharedPreferences.getInstance();
-    final jsonList = prefs.getStringList(key) ?? [];
+    final jsonList = await _readRaw(key);
     jsonList.add(jsonEncode(goal.toJson()));
-    await prefs.setStringList(key, jsonList);
+    await _repo.writeList(key, jsonList);
     await loadGoals();
   }
 
   Future<void> updateGoal(FinancialGoal goal) async {
-    final key = await _getUserKey();
+    final key = await _repo.userKey(_storeName);
     if (key == null) return;
-    final prefs = await SharedPreferences.getInstance();
-    final jsonList = prefs.getStringList(key) ?? [];
-    final index = _goals.indexWhere((g) => g.id == goal.id);
+    final jsonList = await _readRaw(key);
+    final index = jsonList
+        .indexWhere((j) => FinancialGoal.fromJson(jsonDecode(j)).id == goal.id);
     if (index != -1) {
       jsonList[index] = jsonEncode(goal.toJson());
-      await prefs.setStringList(key, jsonList);
+      await _repo.writeList(key, jsonList);
       await loadGoals();
     }
   }
 
   Future<void> deleteGoal(String id) async {
-    final key = await _getUserKey();
+    final key = await _repo.userKey(_storeName);
     if (key == null) return;
-    final prefs = await SharedPreferences.getInstance();
-    final jsonList = prefs.getStringList(key) ?? [];
-    final index = _goals.indexWhere((g) => g.id == id);
+    final jsonList = await _readRaw(key);
+    final index =
+        jsonList.indexWhere((j) => FinancialGoal.fromJson(jsonDecode(j)).id == id);
     if (index != -1) {
       jsonList.removeAt(index);
-      await prefs.setStringList(key, jsonList);
+      await _repo.writeList(key, jsonList);
       await loadGoals();
     }
   }
