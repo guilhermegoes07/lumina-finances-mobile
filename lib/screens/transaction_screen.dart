@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import '../models/transaction.dart';
+import '../models/bank_account_model.dart';
+import '../finance/ledger.dart';
 import '../services/database_service.dart';
 import '../widgets/responsive.dart';
 import '../utils/money.dart';
@@ -36,7 +38,8 @@ class _TransactionScreenState extends State<TransactionScreen> {
   final _titleController = TextEditingController();
   final _amountController = TextEditingController();
   final _descriptionController = TextEditingController();
-  DateTime _selectedDate = DateTime.now();
+  DateTime _selectedDate = dateOnly(DateTime.now());
+  String? _accountId;
   String _selectedCategory = '';
   String _transactionType = 'expense'; // 'income' ou 'expense'
   bool _isRecurring = false;
@@ -59,7 +62,8 @@ class _TransactionScreenState extends State<TransactionScreen> {
       _amountController.text =
           NumberFormat('#,##0.00', 'pt_BR').format(widget.transaction!.amount);
       _descriptionController.text = widget.transaction!.description;
-      _selectedDate = widget.transaction!.date;
+      _selectedDate = dateOnly(widget.transaction!.date);
+      _accountId = widget.transaction!.accountId;
       _selectedCategory = widget.transaction!.category;
       _transactionType = widget.transaction!.type;
       _isRecurring = widget.transaction!.isRecurring;
@@ -117,17 +121,32 @@ class _TransactionScreenState extends State<TransactionScreen> {
       
       final amount = parseMoney(_amountController.text)!;
       
-      final transaction = Transaction(
-        id: widget.transaction?.id,
-        title: _titleController.text.trim(),
-        amount: amount,
-        date: _selectedDate,
-        category: _selectedCategory,
-        type: _transactionType,
-        isRecurring: _isRecurring,
-        recurrenceFrequency: _recurrenceFrequency,
-        description: _descriptionController.text,
-      );
+      // Na edição, parte do original para manter origem, lote de
+      // importação e identificador do banco.
+      final base = widget.transaction;
+      final transaction = base == null
+          ? Transaction(
+              title: _titleController.text.trim(),
+              amount: amount,
+              date: _selectedDate,
+              category: _selectedCategory,
+              type: _transactionType,
+              isRecurring: _isRecurring,
+              recurrenceFrequency: _recurrenceFrequency,
+              description: _descriptionController.text,
+              accountId: _accountId,
+            )
+          : base.copyWith(
+              title: _titleController.text.trim(),
+              amount: amount,
+              date: _selectedDate,
+              category: _selectedCategory,
+              type: _transactionType,
+              isRecurring: _isRecurring,
+              recurrenceFrequency: _recurrenceFrequency,
+              description: _descriptionController.text,
+              accountId: _accountId,
+            );
       
       if (widget.transaction?.id != null) {
         await transactionModel.updateTransaction(transaction);
@@ -160,6 +179,8 @@ class _TransactionScreenState extends State<TransactionScreen> {
     final tt = Theme.of(context).textTheme;
     final cs = Theme.of(context).colorScheme;
     final dateLabel = DateFormat('dd MMM, yyyy', 'pt_BR').format(_selectedDate);
+    final accounts =
+        Provider.of<BankAccountModel?>(context)?.accounts ?? const [];
 
     return Scaffold(
       appBar: AppBar(
@@ -294,12 +315,12 @@ class _TransactionScreenState extends State<TransactionScreen> {
                     final date = await showDatePicker(
                       context: context,
                       initialDate: _selectedDate,
-                      firstDate: DateTime(1900),
-                      lastDate: DateTime(2030),
+                      firstDate: firstAllowedDate,
+                      lastDate: lastAllowedDate(),
                     );
                     if (date != null) {
                       setState(() {
-                        _selectedDate = date;
+                        _selectedDate = dateOnly(date);
                       });
                     }
                   },
@@ -312,6 +333,58 @@ class _TransactionScreenState extends State<TransactionScreen> {
                   ),
                 ),
               ),
+              const SizedBox(height: AppSpacing.sm),
+              Wrap(
+                spacing: AppSpacing.sm,
+                children: [
+                  for (final (rotulo, dias) in const [('Hoje', 0), ('Ontem', 1)])
+                    ChoiceChip(
+                      label: Text(rotulo),
+                      selected: _selectedDate ==
+                          dateOnly(DateTime.now())
+                              .subtract(Duration(days: dias)),
+                      onSelected: (_) => setState(() => _selectedDate =
+                          dateOnly(DateTime.now())
+                              .subtract(Duration(days: dias))),
+                    ),
+                ],
+              ),
+              if (_selectedDate.isAfter(dateOnly(DateTime.now()))) ...[
+                const SizedBox(height: AppSpacing.sm),
+                Row(
+                  children: [
+                    Icon(Icons.schedule, size: 18, color: cs.primary),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: Text(
+                        'Agendado: não mexe no saldo de hoje. Entra sozinho em '
+                        '${DateFormat('dd/MM/yyyy').format(_selectedDate)}.',
+                        style: tt.bodyMedium,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+
+              if (accounts.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.lg),
+                DropdownButtonFormField<String?>(
+                  value: accounts.any((a) => a.id == _accountId)
+                      ? _accountId
+                      : null,
+                  decoration:
+                      const InputDecoration(labelText: 'Conta (opcional)'),
+                  items: [
+                    const DropdownMenuItem<String?>(
+                        value: null, child: Text('Nenhuma')),
+                    for (final a in accounts)
+                      DropdownMenuItem<String?>(
+                          value: a.id,
+                          child: Text('${a.name} · ${a.bankName}')),
+                  ],
+                  onChanged: (v) => setState(() => _accountId = v),
+                ),
+              ],
 
               const SizedBox(height: AppSpacing.lg),
 
@@ -415,4 +488,13 @@ class _TransactionScreenState extends State<TransactionScreen> {
       }
     });
   }
-} 
+}
+
+/// Primeira data aceita em lançamentos (histórico antigo).
+final firstAllowedDate = DateTime(1970);
+
+/// Última data aceita: 5 anos à frente (lançamentos agendados).
+DateTime lastAllowedDate() {
+  final h = dateOnly(DateTime.now());
+  return DateTime(h.year + 5, h.month, h.day);
+}

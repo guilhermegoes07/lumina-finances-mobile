@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../models/bank_account_model.dart';
 import '../models/app_settings.dart';
 import '../models/user_profile.dart';
 import 'spending_limits_screen.dart';
@@ -642,6 +643,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         goals: Provider.of<FinancialGoalModel>(context, listen: false),
         investments: Provider.of<InvestmentModel>(context, listen: false),
         profile: Provider.of<UserProfile>(context, listen: false),
+        accounts: Provider.of<BankAccountModel?>(context, listen: false),
       );
 
       // Forçar navegação para a tela de boas-vindas

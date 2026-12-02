@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../finance/ledger.dart';
 import '../models/transaction.dart';
 import '../screens/transaction_screen.dart';
 import '../theme/app_theme.dart';
@@ -32,13 +33,19 @@ class TransactionTile extends StatelessWidget {
     final bg = isExpense ? app.expenseContainer : app.incomeContainer;
     final date = DateFormat.yMMMd('pt_BR').format(t.date);
     final sinal = isExpense ? '-' : '+';
+    final projecao = t.source == 'projection';
+    final futuro = dateOnly(t.date).isAfter(dateOnly(DateTime.now()));
 
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       clipBehavior: Clip.antiAlias,
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-        onTap: () => showTransactionDetails(context, t),
+        onTap: projecao
+            ? () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                content: Text(
+                    'Lançamento recorrente previsto. Ele é criado sozinho na data.')))
+            : () => showTransactionDetails(context, t),
         leading: Container(
           width: 40,
           height: 40,
@@ -58,16 +65,51 @@ class TransactionTile extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           style: tt.titleSmall,
         ),
-        subtitle: Text(
-          '${t.category} • $date',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: tt.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+        subtitle: Row(
+          children: [
+            if (futuro) ...[
+              ScheduledBadge(projection: projecao),
+              const SizedBox(width: 6),
+            ],
+            Flexible(
+              child: Text(
+                '${t.category} • $date',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: tt.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+              ),
+            ),
+          ],
         ),
         trailing: Text(
           '$sinal${brl.format(t.amount)}',
           style: AppTypography.money(tt.titleSmall).copyWith(color: color),
         ),
+      ),
+    );
+  }
+}
+
+/// Etiqueta de lançamento futuro: "Agendado" (gravado, conta sozinho na
+/// data) ou "Previsto" (ocorrência recorrente calculada).
+class ScheduledBadge extends StatelessWidget {
+  const ScheduledBadge({super.key, this.projection = false});
+
+  final bool projection;
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppColors.of(context);
+    final tt = Theme.of(context).textTheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+      decoration: BoxDecoration(
+        color: app.infoContainer,
+        borderRadius: AppRadius.smAll,
+      ),
+      child: Text(
+        projection ? 'Previsto' : 'Agendado',
+        style: tt.labelSmall?.copyWith(color: app.onInfoContainer),
       ),
     );
   }
@@ -118,6 +160,11 @@ Future<void> showTransactionDetails(BuildContext context, Transaction t) {
                 style:
                     AppTypography.money(tt.titleMedium).copyWith(color: color),
               ),
+              if (dateOnly(t.date).isAfter(dateOnly(DateTime.now()))) ...[
+                const SizedBox(height: 8),
+                Text('Agendado: entra no saldo em '
+                    '${DateFormat('dd/MM/yyyy').format(t.date)}.'),
+              ],
               if (t.isRecurring) ...[
                 const SizedBox(height: 8),
                 const Text('Transação recorrente'),

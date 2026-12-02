@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'home_shell.dart';
+import 'onboarding/onboarding_flow.dart';
+import '../finance/ledger.dart';
+import '../models/transaction.dart';
+import '../security/user_data_repository.dart';
 import '../models/user_profile.dart';
 import '../security/privacy_policy.dart';
 import '../services/auth_service.dart';
@@ -86,9 +90,20 @@ class _LoginScreenState extends State<LoginScreen> {
           profileType: user['profileType'] ?? 'Pessoal',
           avatarUrl: user['avatarUrl'] ?? '',
         );
-        // Limpa a pilha (welcome + login) para o dashboard não mostrar "voltar".
+        // Conta nova: saldo inicial e primeiro gasto (os dois puláveis).
+        final transactions =
+            Provider.of<TransactionModel>(context, listen: false);
         Navigator.of(context).pushAndRemoveUntil(
-          MaterialPageRoute(builder: (_) => const HomeShell()),
+          MaterialPageRoute(
+            builder: (_) => OnboardingFlow(
+              hooks: OnboardingHooks(
+                saveInitialBalance: (v) => transactions.setOpeningBalance(
+                    OpeningBalance(amount: v, date: DateTime.now())),
+                markDone: () => UserDataRepository.instance
+                    .writeUserJson('onboardingDone', true),
+              ),
+            ),
+          ),
           (route) => false,
         );
       }

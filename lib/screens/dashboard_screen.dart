@@ -13,6 +13,7 @@ import 'ai_assistant_screen.dart';
 import '../widgets/responsive.dart';
 import '../services/session_service.dart';
 import '../models/investment.dart';
+import '../models/bank_account_model.dart';
 import '../utils/finance_math.dart';
 import '../widgets/transaction_tile.dart';
 import 'transactions_screen.dart';
@@ -20,6 +21,8 @@ import 'home_shell.dart';
 import '../widgets/user_avatar.dart';
 import '../theme/app_theme.dart';
 import '../utils/money.dart';
+import '../finance/ledger.dart';
+import 'package:intl/intl.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -30,6 +33,8 @@ class DashboardScreen extends StatefulWidget {
 
 class _DashboardScreenState extends State<DashboardScreen>
     with SingleTickerProviderStateMixin {
+  /// Mês mostrado na Visão Mensal (padrão: o mês de hoje).
+  DateTime _month = DateTime(DateTime.now().year, DateTime.now().month);
 
   @override
   void initState() {
@@ -53,56 +58,30 @@ class _DashboardScreenState extends State<DashboardScreen>
   Future<void> _loadData() async {
     // Recarrega tudo do usuário logado: sem isso, metas e carteira ficavam
     // vazias (ou do usuário anterior) logo após o login.
+    final transactions = Provider.of<TransactionModel>(context, listen: false);
     await SessionService.reloadAll(
-      transactions: Provider.of<TransactionModel>(context, listen: false),
+      transactions: transactions,
       goals: Provider.of<FinancialGoalModel>(context, listen: false),
       investments: Provider.of<InvestmentModel>(context, listen: false),
+      accounts: Provider.of<BankAccountModel?>(context, listen: false),
     );
-  }
-
-  List<Map<String, dynamic>> _getMonthlySummary(
-      List<Transaction> transactions) {
-    // Agrupa transações por mês/ano
-    final Map<String, double> monthTotals = {};
-    for (var t in transactions) {
-      final key = '${t.date.year}-${t.date.month.toString().padLeft(2, '0')}';
-      monthTotals[key] =
-          (monthTotals[key] ?? 0) + (t.type == 'income' ? t.amount : -t.amount);
+    // Recorrentes que venceram desde a última abertura.
+    final novos = await transactions.runRecurrence();
+    if (novos > 0 && mounted) {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
+          content: Text(novos == 1
+              ? '1 lançamento recorrente adicionado'
+              : '$novos lançamentos recorrentes adicionados')));
     }
-    // Ordena do mais recente para o mais antigo
-    final sortedKeys = monthTotals.keys.toList()
-      ..sort((a, b) => b.compareTo(a));
-    return sortedKeys.map((key) {
-      final parts = key.split('-');
-      final year = int.parse(parts[0]);
-      final month = int.parse(parts[1]);
-      final date = DateTime(year, month);
-      return {
-        'label': '${_monthName(month)} ${year}',
-        'value': monthTotals[key]!,
-        'date': date,
-      };
-    }).toList();
   }
 
-  String _monthName(int month) {
-    const months = [
-      '',
-      'Janeiro',
-      'Fevereiro',
-      'Março',
-      'Abril',
-      'Maio',
-      'Junho',
-      'Julho',
-      'Agosto',
-      'Setembro',
-      'Outubro',
-      'Novembro',
-      'Dezembro'
-    ];
-    return months[month];
+  static String monthLabel(DateTime m) {
+    final t = DateFormat.yMMMM('pt_BR').format(m);
+    return t[0].toUpperCase() + t.substring(1);
   }
+
+  void _shiftMonth(int delta) =>
+      setState(() => _month = DateTime(_month.year, _month.month + delta));
 
   @override
   Widget build(BuildContext context) {
@@ -113,16 +92,29 @@ class _DashboardScreenState extends State<DashboardScreen>
     final tt = Theme.of(context).textTheme;
     final app = AppColors.of(context);
 
-    // Visão mensal dinâmica
-    final monthlySummary = _getMonthlySummary(transactionModel.transactions);
-    // Resultado (entradas - saídas) do mês mais recente com movimento.
-    final resultadoMes = monthlySummary.isNotEmpty
-        ? monthlySummary.first['value'] as double
-        : 0.0;
-    // Variação em relação ao mês anterior; null quando não há base.
-    final double? variacao = monthlySummary.length > 1
-        ? percentChange(monthlySummary[1]['value'] as double, resultadoMes)
-        : null;
+    final now = DateTime.now();
+    final ledger = transactionModel.ledger(today: now);
+    final mesAtual = DateTime(now.year, now.month);
+    final ativos = ledger.monthsWithActivity;
+    final primeiroMes =
+        ativos.isNotEmpty && ativos.first.isBefore(mesAtual) ? ativos.first : mesAtual;
+    final ultimoMes = DateTime(mesAtual.year, mesAtual.month + 12);
+    final podeVoltar = _month.isAfter(primeiroMes);
+    final podeAvancar = _month.isBefore(ultimoMes);
+
+    final resumo = ledger.month(_month.year, _month.month);
+    final anterior = DateTime(_month.year, _month.month - 1);
+    final resumoAnterior = ledger.month(anterior.year, anterior.month);
+    final temAnterior = !anterior.isBefore(primeiroMes);
+    final double? variacao =
+        temAnterior ? percentChange(resumoAnterior.result, resumo.result) : null;
+
+    // Gráfico: 6 meses terminando no mês escolhido.
+    final serie = ledger.monthEndSeries(
+        DateTime(_month.year, _month.month - 5), _month);
+    final resumoHoje = ledger.month(now.year, now.month);
+    final previsto = ledger.projectedEndOfMonth;
+    final proximos = ledger.upcoming(days: 60);
 
     final balanceSection = <Widget>[
       // Saldo Atual
@@ -138,16 +130,26 @@ class _DashboardScreenState extends State<DashboardScreen>
               ),
               const SizedBox(height: AppSpacing.xs),
               Text(
-                brl.format(transactionModel.balance),
+                brl.format(ledger.currentBalance),
                 style: AppTypography.money(tt.displaySmall),
               ),
+              if ((previsto - ledger.currentBalance).abs() >= 0.005) ...[
+                const SizedBox(height: AppSpacing.xs),
+                Tooltip(
+                  message:
+                      'Saldo de hoje mais os agendados e recorrentes até o fim do mês',
+                  child: Text(
+                    'Previsto no fim do mês: ${brl.format(previsto)}',
+                    style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
+                  ),
+                ),
+              ],
               const SizedBox(height: AppSpacing.lg),
               Row(
                 children: [
                   _buildSummaryItem(
                     'Entradas',
-                    brl.format(transactionModel.incomes
-                        .fold(0.0, (sum, item) => sum + item.amount)),
+                    brl.format(resumoHoje.realizedIncome),
                     app.incomeContainer,
                     app.onIncomeContainer,
                     Icons.south_west,
@@ -156,8 +158,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                   const SizedBox(width: AppSpacing.lg),
                   _buildSummaryItem(
                     'Saídas',
-                    brl.format(transactionModel.expenses
-                        .fold(0.0, (sum, item) => sum + item.amount)),
+                    brl.format(resumoHoje.realizedExpense),
                     app.expenseContainer,
                     app.onExpenseContainer,
                     Icons.north_east,
@@ -165,10 +166,26 @@ class _DashboardScreenState extends State<DashboardScreen>
                   ),
                 ],
               ),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                'Entradas e saídas de ${monthLabel(mesAtual).toLowerCase()} até hoje',
+                style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+              ),
             ],
           ),
         ),
       ),
+      if (proximos.isNotEmpty) ...[
+        const SizedBox(height: AppSpacing.xl),
+        Text('Próximos', style: tt.titleMedium),
+        const SizedBox(height: AppSpacing.sm),
+        ...proximos.take(4).map((t) => TransactionTile(transaction: t)),
+        if (proximos.length > 4)
+          Text(
+            '+ ${proximos.length - 4} nos próximos 60 dias',
+            style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+          ),
+      ],
     ];
     final goalsSection = <Widget>[
       // Metas Financeiras
@@ -202,17 +219,31 @@ class _DashboardScreenState extends State<DashboardScreen>
     final monthlySection = <Widget>[
       // Visão Mensal
       Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Padding(
-            padding:
-                const EdgeInsets.only(left: 0.8), // Aproximadamente 0.05rem
-            child: Text('Visão Mensal', style: tt.titleMedium),
+          Expanded(child: Text('Visão Mensal', style: tt.titleMedium)),
+          IconButton(
+            tooltip: 'Mês anterior',
+            onPressed: podeVoltar ? () => _shiftMonth(-1) : null,
+            icon: const Icon(Icons.chevron_left),
+          ),
+          GestureDetector(
+            onTap: _month == mesAtual
+                ? null
+                : () => setState(() => _month = mesAtual),
+            child: Semantics(
+              label: 'Mês mostrado',
+              child: Text(monthLabel(_month), style: tt.titleSmall),
+            ),
+          ),
+          IconButton(
+            tooltip: 'Próximo mês',
+            onPressed: podeAvancar ? () => _shiftMonth(1) : null,
+            icon: const Icon(Icons.chevron_right),
           ),
         ],
       ),
 
-      const SizedBox(height: AppSpacing.lg),
+      const SizedBox(height: AppSpacing.sm),
 
       Card(
         child: Padding(
@@ -233,9 +264,15 @@ class _DashboardScreenState extends State<DashboardScreen>
                       ),
                       const SizedBox(height: AppSpacing.xs),
                       Text(
-                        brl.format(resultadoMes),
+                        brl.format(resumo.result),
                         style: AppTypography.money(tt.titleLarge),
                       ),
+                      if (resumo.hasScheduled)
+                        Text(
+                          'Inclui ${brl.format(resumo.scheduledIncome - resumo.scheduledExpense)} agendado',
+                          style: tt.bodySmall
+                              ?.copyWith(color: cs.onSurfaceVariant),
+                        ),
                     ],
                   ),
                   Column(
@@ -270,9 +307,9 @@ class _DashboardScreenState extends State<DashboardScreen>
 
               const SizedBox(height: AppSpacing.lg),
 
-              monthlySummary.length >= 2
+              ledger.transactions.isNotEmpty || ledger.opening != null
                   ? Semantics(
-                      label: _chartSemanticsLabel(monthlySummary),
+                      label: _chartSemanticsLabel(serie),
                       child: ExcludeSemantics(
                         child: SizedBox(
                           height: 200,
@@ -280,7 +317,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                           child: Padding(
                             padding: const EdgeInsets.only(
                                 right: AppSpacing.lg, top: AppSpacing.lg),
-                            child: _buildMonthlyChart(monthlySummary),
+                            child: _buildMonthlyChart(serie),
                           ),
                         ),
                       ),
@@ -299,22 +336,21 @@ class _DashboardScreenState extends State<DashboardScreen>
 
               const SizedBox(height: AppSpacing.lg),
 
-              // Lista de meses reais
-              ...monthlySummary.take(6).toList().asMap().entries.map((e) {
-                final m = e.value;
-                final i = e.key;
-                final anterior = i + 1 < monthlySummary.length
-                    ? monthlySummary[i + 1]['value'] as double
-                    : null;
+              // Resultado dos meses do gráfico, do escolhido para trás
+              ...serie.reversed.map((p) {
+                final r = ledger.month(p.month.year, p.month.month);
+                final ant = DateTime(p.month.year, p.month.month - 1);
+                final rAnt = ledger.month(ant.year, ant.month);
                 return _buildMonthItem(
-                    m['label'],
-                    m['value'],
-                    transactionModel
-                        .getTransactionsByMonth(m['date'].year, m['date'].month)
-                        .length,
-                    anterior == null
-                        ? null
-                        : percentChange(anterior, m['value'] as double));
+                  monthLabel(p.month) + (p.projected ? ' (previsto)' : ''),
+                  r.result,
+                  transactionModel
+                      .getTransactionsByMonth(p.month.year, p.month.month)
+                      .length,
+                  ant.isBefore(primeiroMes)
+                      ? null
+                      : percentChange(rAnt.result, r.result),
+                );
               }),
             ],
           ),
@@ -350,6 +386,7 @@ class _DashboardScreenState extends State<DashboardScreen>
         _buildEmptyTransactionsCard()
       else
         ...transactionModel.transactions
+            .where((t) => !ledger.isScheduled(t))
             .take(5)
             .map((t) => TransactionTile(transaction: t))
             .toList(),
@@ -481,14 +518,13 @@ class _DashboardScreenState extends State<DashboardScreen>
     );
   }
 
-  String _chartSemanticsLabel(List<Map<String, dynamic>> summary) {
-    final ordered = List<Map<String, dynamic>>.from(summary)
-      ..sort((a, b) => (a['date'] as DateTime).compareTo(b['date'] as DateTime));
-    final first = ordered.first;
-    final last = ordered.last;
-    return 'Gráfico de linha: evolução do saldo mensal de ${first['label']} '
-        '(${brl.format(first['value'])}) a ${last['label']} '
-        '(${brl.format(last['value'])})';
+  String _chartSemanticsLabel(List<BalancePoint> serie) {
+    final first = serie.first;
+    final last = serie.last;
+    return 'Gráfico de linha: saldo no fim do mês de ${monthLabel(first.month)} '
+        '(${brl.format(first.balance)}) a ${monthLabel(last.month)} '
+        '(${brl.format(last.balance)})'
+        '${last.projected ? ', a parte tracejada é previsão' : ''}';
   }
 
   Widget _buildSummaryItem(String title, String value, Color container,
@@ -757,23 +793,8 @@ class _DashboardScreenState extends State<DashboardScreen>
     );
   }
 
-  Widget _buildMonthlyChart(List<Map<String, dynamic>> data) {
-    // Garantir que temos dados suficientes
-    if (data.length < 2) {
-      return const Center(child: Text('Dados insuficientes'));
-    }
-
-    // Organizar os dados do mais antigo para o mais recente
-    final sortedData = List<Map<String, dynamic>>.from(data)
-      ..sort(
-          (a, b) => (a['date'] as DateTime).compareTo(b['date'] as DateTime));
-
-    // Escala do eixo Y (inclui o zero, com margem e faixa nunca nula).
-    final bounds =
-        chartBounds(sortedData.map((item) => item['value'] as double));
-    final minY = bounds.minY;
-    final maxY = bounds.maxY;
-
+  Widget _buildMonthlyChart(List<BalancePoint> serie) {
+    final bounds = chartBounds(serie.map((p) => p.balance));
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     final app = AppColors.of(context);
@@ -782,18 +803,54 @@ class _DashboardScreenState extends State<DashboardScreen>
     final lineColor = cs.primary;
     final areaColor = cs.primary.withValues(alpha: 0.15);
 
+    // Linha cheia até o último mês fechado; tracejada daí em diante.
+    final firstProjected = serie.indexWhere((p) => p.projected);
+    final realEnd = firstProjected == -1 ? serie.length - 1 : firstProjected - 1;
+    List<FlSpot> spots(int from, int to) => [
+          for (var i = from; i <= to; i++) FlSpot(i.toDouble(), serie[i].balance)
+        ];
+    FlDotData dots() => FlDotData(
+          show: true,
+          getDotPainter: (spot, percent, barData, index) => FlDotCirclePainter(
+            radius: 4,
+            color: lineColor,
+            strokeWidth: 2,
+            strokeColor: app.cardSurface,
+          ),
+        );
+
+    final bars = <LineChartBarData>[
+      if (realEnd >= 0)
+        LineChartBarData(
+          spots: spots(0, realEnd),
+          isCurved: true,
+          preventCurveOverShooting: true,
+          color: lineColor,
+          barWidth: 3,
+          isStrokeCapRound: true,
+          dotData: dots(),
+          belowBarData: BarAreaData(show: true, color: areaColor),
+        ),
+      if (firstProjected != -1)
+        LineChartBarData(
+          spots: spots(realEnd >= 0 ? realEnd : firstProjected, serie.length - 1),
+          isCurved: true,
+          preventCurveOverShooting: true,
+          color: lineColor,
+          barWidth: 2,
+          dashArray: const [6, 4],
+          dotData: dots(),
+        ),
+    ];
+
     return LineChart(
       LineChartData(
         gridData: FlGridData(
           show: true,
           drawVerticalLine: false,
           horizontalInterval: bounds.interval,
-          getDrawingHorizontalLine: (value) {
-            return FlLine(
-              color: app.chartGrid,
-              strokeWidth: 1,
-            );
-          },
+          getDrawingHorizontalLine: (value) =>
+              FlLine(color: app.chartGrid, strokeWidth: 1),
         ),
         titlesData: FlTitlesData(
           show: true,
@@ -803,88 +860,49 @@ class _DashboardScreenState extends State<DashboardScreen>
               reservedSize: 40,
               getTitlesWidget: (double value, TitleMeta meta) {
                 if (value == 0) return const SizedBox();
-                return Text(
-                  brl.format(value).split(',')[0],
-                  style: axisStyle,
-                );
+                return Text(brl.format(value).split(',')[0], style: axisStyle);
               },
             ),
           ),
-          rightTitles: AxisTitles(
-            sideTitles: SideTitles(showTitles: false),
-          ),
+          rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+          topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
           bottomTitles: AxisTitles(
             sideTitles: SideTitles(
               showTitles: true,
               reservedSize: 30,
               interval: 1,
               getTitlesWidget: (double value, TitleMeta meta) {
-                if (value.toInt() >= sortedData.length || value.toInt() < 0) {
+                final i = value.toInt();
+                if (i < 0 || i >= serie.length || value != i) {
                   return const SizedBox();
                 }
-
-                // Abreviação do mês
-                final month =
-                    sortedData[value.toInt()]['label'].toString().split(' ')[0];
-                return Text(
-                  month.substring(0, 3), // Primeiros 3 caracteres
-                  style: axisStyle,
-                );
+                final m = DateFormat.MMM('pt_BR')
+                    .format(serie[i].month)
+                    .replaceAll('.', '');
+                return Text(m, style: axisStyle);
               },
             ),
-          ),
-          topTitles: AxisTitles(
-            sideTitles: SideTitles(showTitles: false),
           ),
         ),
         borderData: FlBorderData(show: false),
-        lineBarsData: [
-          LineChartBarData(
-            spots: List.generate(sortedData.length, (index) {
-              return FlSpot(
-                  index.toDouble(), sortedData[index]['value'] as double);
-            }),
-            isCurved: true,
-            color: lineColor,
-            barWidth: 3,
-            isStrokeCapRound: true,
-            dotData: FlDotData(
-              show: true,
-              getDotPainter: (spot, percent, barData, index) {
-                return FlDotCirclePainter(
-                  radius: 4,
-                  color: lineColor,
-                  strokeWidth: 2,
-                  strokeColor: app.cardSurface,
-                );
-              },
-            ),
-            belowBarData: BarAreaData(
-              show: true,
-              color: areaColor,
-            ),
-          ),
-        ],
+        lineBarsData: bars,
         lineTouchData: LineTouchData(
           touchTooltipData: LineTouchTooltipData(
             getTooltipColor: (touchedSpot) => cs.inverseSurface,
             tooltipBorderRadius: BorderRadius.circular(AppRadius.sm),
-            getTooltipItems: (List<LineBarSpot> touchedBarSpots) {
-              return touchedBarSpots.map((barSpot) {
-                final value = barSpot.y;
-                return LineTooltipItem(
-                  brl.format(value),
-                  AppTypography.money(tt.labelLarge)
-                      .copyWith(color: cs.onInverseSurface),
-                );
-              }).toList();
-            },
+            getTooltipItems: (List<LineBarSpot> touched) => touched
+                .map((barSpot) => LineTooltipItem(
+                      brl.format(barSpot.y),
+                      AppTypography.money(tt.labelLarge)
+                          .copyWith(color: cs.onInverseSurface),
+                    ))
+                .toList(),
           ),
         ),
         minX: 0,
-        maxX: sortedData.length - 1.0,
-        minY: minY,
-        maxY: maxY,
+        maxX: (serie.length - 1).toDouble(),
+        minY: bounds.minY,
+        maxY: bounds.maxY,
       ),
     );
   }

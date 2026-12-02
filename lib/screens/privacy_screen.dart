@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../models/bank_account_model.dart';
 
 import '../models/financial_goal.dart';
 import '../models/investment.dart';
@@ -28,6 +29,7 @@ class PrivacyScreen extends StatelessWidget {
     final goals = Provider.of<FinancialGoalModel>(context, listen: false);
     final investments = Provider.of<InvestmentModel>(context, listen: false);
     final profile = Provider.of<UserProfile>(context, listen: false);
+    final accounts = Provider.of<BankAccountModel?>(context, listen: false);
 
     final go = await showDialog<bool>(
       context: context,
@@ -72,6 +74,7 @@ class PrivacyScreen extends StatelessWidget {
         goals: goals,
         investments: investments,
         profile: profile,
+        accounts: accounts,
       );
       navigator.pushAndRemoveUntil(
         MaterialPageRoute(builder: (_) => const WelcomeScreen()),

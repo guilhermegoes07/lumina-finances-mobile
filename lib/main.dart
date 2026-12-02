@@ -10,6 +10,7 @@ import 'models/user_profile.dart';
 import 'models/transaction.dart';
 import 'models/financial_goal.dart';
 import 'models/investment.dart';
+import 'models/bank_account_model.dart';
 import 'services/database_service.dart';
 import 'security/app_lock_controller.dart';
 import 'security/lock_gate.dart';
@@ -53,6 +54,7 @@ void main() async {
         ChangeNotifierProvider(create: (_) => TransactionModel()),
         ChangeNotifierProvider(create: (_) => FinancialGoalModel()),
         ChangeNotifierProvider(create: (_) => InvestmentModel()),
+        ChangeNotifierProvider(create: (_) => BankAccountModel()),
         ChangeNotifierProvider.value(value: lock),
       ],
       child: const LuminaFinancesApp(),
@@ -99,6 +101,7 @@ Future<void> _signOutFromGate(BuildContext context) async {
     goals: Provider.of<FinancialGoalModel>(context, listen: false),
     investments: Provider.of<InvestmentModel>(context, listen: false),
     profile: Provider.of<UserProfile>(context, listen: false),
+    accounts: Provider.of<BankAccountModel>(context, listen: false),
   );
   appNavigatorKey.currentState?.pushAndRemoveUntil(
     MaterialPageRoute(builder: (_) => const WelcomeScreen()),

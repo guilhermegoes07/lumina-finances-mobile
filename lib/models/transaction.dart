@@ -330,7 +330,9 @@ class TransactionModel extends ChangeNotifier {
     final novo = (transaction.id == null
             ? _withId(transaction, _maxId(_transactions) + 1)
             : transaction)
-        .copyWith(createdAt: transaction.createdAt ?? DateTime.now());
+        .copyWith(
+            date: dateOnly(transaction.date),
+            createdAt: transaction.createdAt ?? DateTime.now());
     await _commit(key, [..._transactions, novo]);
   }
 
@@ -367,6 +369,7 @@ class TransactionModel extends ChangeNotifier {
       }
       novos.add(t.copyWith(
         id: nextId++,
+        date: dateOnly(t.date),
         importBatchId: importBatchId ?? t.importBatchId,
         createdAt: t.createdAt ?? now,
       ));
@@ -391,7 +394,8 @@ class TransactionModel extends ChangeNotifier {
     if (key == null) return;
     final i = _transactions.indexWhere((t) => t.id == transaction.id);
     if (i == -1) return;
-    await _commit(key, [..._transactions]..[i] = transaction);
+    await _commit(key,
+        [..._transactions]..[i] = transaction.copyWith(date: dateOnly(transaction.date)));
   }
 
   Future<void> deleteTransaction(int id) async {
