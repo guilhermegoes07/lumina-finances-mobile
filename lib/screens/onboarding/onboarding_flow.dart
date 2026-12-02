@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../theme/app_theme.dart';
 import '../../utils/money.dart';
 import '../../widgets/responsive.dart';
 import '../home_shell.dart';
@@ -67,15 +68,18 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
     await widget.hooks.markDone();
     if (!mounted) return;
     final messenger = ScaffoldMessenger.of(context);
-    Navigator.of(context).pushAndRemoveUntil(
+    final navigator = Navigator.of(context);
+    final navContext = navigator.context;
+    navigator.pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => const HomeShell()),
       (_) => false,
     );
     if (mostrarAviso) {
-      messenger.showSnackBar(const SnackBar(
-        duration: Duration(seconds: 6),
-        content: Text(
-            'Pronto! Esse é o seu saldo de agora. Registre cada gasto para ele continuar batendo com o banco.'),
+      messenger.showSnackBar(appSnackBar(
+        navContext,
+        'Pronto! Esse é o seu saldo de agora. Registre cada gasto para ele continuar batendo com o banco.',
+        kind: AppFeedback.success,
+        duration: const Duration(seconds: 6),
       ));
     }
   }
@@ -111,7 +115,6 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
                         labelText: 'Saldo de hoje',
                         hintText: '0,00',
                         prefixText: r'R$ ',
-                        border: OutlineInputBorder(),
                       ),
                       validator: (v) =>
                           validateMoney(v, allowZero: true),
@@ -127,10 +130,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
                     const SizedBox(height: 16),
                     FilledButton(
                       onPressed: _salvando ? null : _continuar,
-                      child: const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 14),
-                        child: Text('Continuar'),
-                      ),
+                      child: const Text('Continuar'),
                     ),
                     const SizedBox(height: 8),
                     TextButton(

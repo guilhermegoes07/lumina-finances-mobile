@@ -5,6 +5,7 @@ import '../models/user_profile.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../services/auth_service.dart';
+import '../theme/app_theme.dart';
 
 class WelcomeScreen extends StatefulWidget {
   const WelcomeScreen({super.key});
@@ -62,11 +63,14 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
       );
     }
 
+    final cs = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
+
     return Scaffold(
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24.0),
+            padding: const EdgeInsets.all(AppSpacing.xl),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 420),
               child: Column(
@@ -76,30 +80,24 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                   Icon(
                     Icons.account_balance,
                     size: 80,
-                    color: Theme.of(context).primaryColor,
+                    color: cs.primary,
                   ),
-                  const SizedBox(height: 16),
-                  const Text(
+                  const SizedBox(height: AppSpacing.lg),
+                  Text(
                     'Lumina Finances',
-                    style: TextStyle(
-                      fontSize: 28,
-                      fontWeight: FontWeight.bold,
-                    ),
+                    style: tt.headlineMedium,
                   ),
-                  const SizedBox(height: 8),
-                  const Text(
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
                     'Hora de organizar suas finanças de forma clara!',
                     textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 16,
-                    ),
+                    style: tt.bodyLarge?.copyWith(color: cs.onSurfaceVariant),
                   ),
-                  const SizedBox(height: 64),
+                  const SizedBox(height: AppSpacing.xxxl + AppSpacing.lg),
 
                   // Botões
                   SizedBox(
                     width: double.infinity,
-                    height: 56,
                     child: ElevatedButton(
                       onPressed: () {
                         Navigator.of(context).push(
@@ -107,21 +105,12 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                               builder: (_) => const LoginScreen()),
                         );
                       },
-                      style: ElevatedButton.styleFrom(
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      child: const Text(
-                        'Criar Conta',
-                        style: TextStyle(fontSize: 16),
-                      ),
+                      child: const Text('Criar Conta'),
                     ),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: AppSpacing.lg),
                   SizedBox(
                     width: double.infinity,
-                    height: 56,
                     child: TextButton(
                       onPressed: () {
                         Navigator.of(context).push(
@@ -129,10 +118,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                               builder: (_) => const LoginScreen(isLogin: true)),
                         );
                       },
-                      child: const Text(
-                        'Já tem uma conta? Fazer login',
-                        style: TextStyle(fontSize: 16),
-                      ),
+                      child: const Text('Já tem uma conta? Fazer login'),
                     ),
                   ),
                 ],

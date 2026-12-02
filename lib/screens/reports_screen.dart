@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:intl/intl.dart';
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:share_plus/share_plus.dart';
@@ -9,6 +8,8 @@ import '../services/export_import_service.dart';
 import '../security/app_lock_controller.dart';
 import '../security/security_service.dart';
 import '../widgets/responsive.dart';
+import '../theme/app_theme.dart';
+import '../utils/money.dart';
 
 class ReportsScreen extends StatefulWidget {
   const ReportsScreen({Key? key}) : super(key: key);
@@ -21,7 +22,6 @@ class _ReportsScreenState extends State<ReportsScreen> {
   String _selectedPeriod = '1M';
   late DateTime _startDate;
   late DateTime _endDate;
-  final _moneyFormat = NumberFormat.currency(locale: 'pt_BR', symbol: 'R\$');
 
   @override
   void initState() {
@@ -48,18 +48,22 @@ class _ReportsScreenState extends State<ReportsScreen> {
     });
   }
 
+  /// SnackBar padronizado (cores do tema). Só mostra se a tela ainda existe.
+  void _snack(String message, AppFeedback kind, {Duration? duration}) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      appSnackBar(context, message,
+          kind: kind, duration: duration ?? const Duration(seconds: 4)),
+    );
+  }
+
   /// Confere se há o que exportar e pede reautenticação (o arquivo
   /// exportado sai do armazenamento cifrado).
   Future<List<Transaction>?> _prepareExport() async {
     final transactions =
         Provider.of<TransactionModel>(context, listen: false).transactions;
     if (transactions.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Não há transações para exportar'),
-          backgroundColor: Colors.orange,
-        ),
-      );
+      _snack('Não há transações para exportar', AppFeedback.warning);
       return null;
     }
     final ok = await SecurityService.requireReauth(context,
@@ -68,33 +72,24 @@ class _ReportsScreenState extends State<ReportsScreen> {
   }
 
   Future<void> _exportTransactions() async {
-    final messenger = ScaffoldMessenger.of(context);
     final transactions = await _prepareExport();
     if (transactions == null) return;
     try {
       final path = await AppLockController.suspend(
           () => ExportImportService.saveWithDialog(transactions));
       if (path == null) return; // cancelado no diálogo do sistema
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text('Extrato salvo em: $path\n'
-              'O arquivo exportado não é criptografado.'),
-          backgroundColor: Colors.green,
-          duration: const Duration(seconds: 6),
-        ),
+      _snack(
+        'Extrato salvo em: $path\n'
+        'O arquivo exportado não é criptografado.',
+        AppFeedback.success,
+        duration: const Duration(seconds: 6),
       );
     } catch (_) {
-      messenger.showSnackBar(
-        const SnackBar(
-          content: Text('Não foi possível salvar o extrato.'),
-          backgroundColor: Colors.red,
-        ),
-      );
+      _snack('Não foi possível salvar o extrato.', AppFeedback.error);
     }
   }
 
   Future<void> _exportAndShareTransactions() async {
-    final messenger = ScaffoldMessenger.of(context);
     final transactions = await _prepareExport();
     if (transactions == null) return;
     try {
@@ -111,27 +106,16 @@ class _ReportsScreenState extends State<ReportsScreen> {
             ),
           );
           if (result.status == ShareResultStatus.success) {
-            messenger.showSnackBar(
-              const SnackBar(
-                content: Text('Extrato compartilhado.'),
-                backgroundColor: Colors.green,
-              ),
-            );
+            _snack('Extrato compartilhado.', AppFeedback.success);
           }
         },
       );
     } catch (_) {
-      messenger.showSnackBar(
-        const SnackBar(
-          content: Text('Não foi possível compartilhar o extrato.'),
-          backgroundColor: Colors.red,
-        ),
-      );
+      _snack('Não foi possível compartilhar o extrato.', AppFeedback.error);
     }
   }
 
   Future<void> _importTransactions() async {
-    final messenger = ScaffoldMessenger.of(context);
     final transactionModel =
         Provider.of<TransactionModel>(context, listen: false);
     try {
@@ -148,12 +132,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
       try {
         parsed = await ExportImportService.importTransactions(File(path));
       } on FormatException catch (e) {
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text('Arquivo inválido: ${e.message}.'),
-            backgroundColor: Colors.red,
-          ),
-        );
+        _snack('Arquivo inválido: ${e.message}.', AppFeedback.error);
         return;
       }
 
@@ -175,9 +154,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 const SizedBox(height: 8),
                 Text('Transações válidas: ${parsed.transactions.length}'),
                 Text('Entradas: ${incomes.length} '
-                    '(${_moneyFormat.format(sum(incomes))})'),
+                    '(${brl.format(sum(incomes))})'),
                 Text('Saídas: ${expenses.length} '
-                    '(${_moneyFormat.format(sum(expenses))})'),
+                    '(${brl.format(sum(expenses))})'),
                 if (parsed.skipped > 0)
                   Text('${parsed.skipped} inválidas serão ignoradas'),
                 const SizedBox(height: 8),
@@ -204,19 +183,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
       final partes = <String>['$added importadas'];
       if (duplicated > 0) partes.add('$duplicated já existiam');
       if (parsed.skipped > 0) partes.add('${parsed.skipped} inválidas ignoradas');
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(partes.join(' · ')),
-          backgroundColor: added > 0 ? Colors.green : Colors.orange,
-        ),
-      );
+      _snack(partes.join(' · '),
+          added > 0 ? AppFeedback.success : AppFeedback.warning);
     } catch (_) {
-      messenger.showSnackBar(
-        const SnackBar(
-          content: Text('Não foi possível importar o extrato.'),
-          backgroundColor: Colors.red,
-        ),
-      );
+      _snack('Não foi possível importar o extrato.', AppFeedback.error);
     }
   }
 
@@ -238,6 +208,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
     }
     final sortedCategories = expensesByCategory.keys.toList()
       ..sort((a, b) => expensesByCategory[b]!.compareTo(expensesByCategory[a]!));
+    final cs = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
+    final app = AppColors.of(context);
 
     return Scaffold(
       appBar: AppBar(
@@ -247,95 +220,62 @@ class _ReportsScreenState extends State<ReportsScreen> {
         padding: const EdgeInsets.all(16),
         children: [
           // Filtros de período
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text(
-                'Período',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-              ),
-              Row(
-                children: [
-                  _buildPeriodChip('1M'),
-                  _buildPeriodChip('3M'),
-                  _buildPeriodChip('6M'),
-                  _buildPeriodChip('1A'),
-                ],
-              ),
-            ],
+          Text('Período', style: tt.titleMedium),
+          const SizedBox(height: AppSpacing.sm),
+          SizedBox(
+            width: double.infinity,
+            child: SegmentedButton<String>(
+              segments: const [
+                ButtonSegment(value: '1M', label: Text('1M'), tooltip: 'Mês atual'),
+                ButtonSegment(value: '3M', label: Text('3M'), tooltip: 'Últimos 3 meses'),
+                ButtonSegment(value: '6M', label: Text('6M'), tooltip: 'Últimos 6 meses'),
+                ButtonSegment(value: '1A', label: Text('1A'), tooltip: 'Últimos 12 meses'),
+              ],
+              selected: {_selectedPeriod},
+              showSelectedIcon: false,
+              onSelectionChanged: (sel) => _setPeriod(sel.first),
+            ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpacing.lg),
 
           // Ações de Extrato
           Card(
-            color: Theme.of(context).cardColor,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             child: Padding(
-              padding: const EdgeInsets.all(16),
+              padding: AppSpacing.card,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     'Gerenciar Extrato',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                    style: tt.titleMedium,
                   ),
                   const SizedBox(height: 12),
-                  Row(
+                  Wrap(
+                    spacing: AppSpacing.sm,
+                    runSpacing: AppSpacing.sm,
                     children: [
-                      Expanded(
-                        child: ElevatedButton.icon(
-                          onPressed: _exportTransactions,
-                          icon: const Icon(Icons.save_alt, size: 20),
-                          label: const FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text('Salvar', maxLines: 1, style: TextStyle(fontSize: 13)),
-                          ),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.blue,
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                          ),
-                        ),
+                      FilledButton.icon(
+                        onPressed: _exportTransactions,
+                        icon: const Icon(Icons.save_alt, size: 20),
+                        label: const Text('Salvar'),
                       ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: ElevatedButton.icon(
-                          onPressed: _exportAndShareTransactions,
-                          icon: const Icon(Icons.share, size: 20),
-                          label: const FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text('Compartilhar', maxLines: 1, style: TextStyle(fontSize: 13)),
-                          ),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.purple,
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                          ),
-                        ),
+                      OutlinedButton.icon(
+                        onPressed: _exportAndShareTransactions,
+                        icon: const Icon(Icons.share, size: 20),
+                        label: const Text('Compartilhar'),
                       ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: ElevatedButton.icon(
-                          onPressed: _importTransactions,
-                          icon: const Icon(Icons.file_upload, size: 20),
-                          label: const FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text('Importar', maxLines: 1, style: TextStyle(fontSize: 13)),
-                          ),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.green,
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                          ),
-                        ),
+                      OutlinedButton.icon(
+                        onPressed: _importTransactions,
+                        icon: const Icon(Icons.file_upload, size: 20),
+                        label: const Text('Importar'),
                       ),
                     ],
                   ),
                   const SizedBox(height: 8),
-                  const Text(
+                  Text(
                     'Salve uma cópia onde quiser, compartilhe ou importe de '
                     'outro aparelho (o arquivo exportado não é criptografado).',
-                    style: TextStyle(fontSize: 12, color: Colors.grey),
+                    style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
                   ),
                 ],
               ),
@@ -345,24 +285,36 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
           // Gráfico de pizza (despesas por categoria)
           Card(
-            color: Theme.of(context).cardColor,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             child: Padding(
-              padding: const EdgeInsets.all(16),
+              padding: AppSpacing.card,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     'Despesas por Categoria',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                    style: tt.titleMedium,
                   ),
-                  const SizedBox(height: 5),
+                  const SizedBox(height: AppSpacing.sm),
                   expensesByCategory.isEmpty
-                      ? const Center(child: Text('Sem despesas no período'))
-                      : Center(
-                          child: AspectRatio(
-                            aspectRatio: 1.2,
-                            child: _buildPieChart(expensesByCategory),
+                      ? Padding(
+                          padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
+                          child: Center(
+                            child: Text(
+                              'Sem despesas no período',
+                              style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
+                            ),
+                          ),
+                        )
+                      : Semantics(
+                          label: 'Gráfico de despesas por categoria. '
+                              '${sortedCategories.map((c) => '$c ${brl.format(expensesByCategory[c])}').join(', ')}',
+                          child: ExcludeSemantics(
+                            child: Center(
+                              child: AspectRatio(
+                                aspectRatio: 1.2,
+                                child: _buildPieChart(expensesByCategory),
+                              ),
+                            ),
                           ),
                         ),
                 ],
@@ -373,21 +325,34 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
           // Gráfico de barras (entradas/saídas por mês)
           Card(
-            color: Theme.of(context).cardColor,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             child: Padding(
-              padding: const EdgeInsets.all(16),
+              padding: AppSpacing.card,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     'Entradas e Saídas Mensais',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                    style: tt.titleMedium,
                   ),
                   const SizedBox(height: 16),
-                  AspectRatio(
-                    aspectRatio: 1.8, // Proporção mais larga para gráfico de barras
-                    child: _buildBarChart(transactions),
+                  Row(
+                    children: [
+                      _legendDot(app.income, 'Entradas', tt),
+                      const SizedBox(width: AppSpacing.lg),
+                      _legendDot(app.expense, 'Saídas', tt),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  Semantics(
+                    label: 'Gráfico de entradas e saídas por mês. '
+                        'Entradas ${brl.format(totalIncomes)}, '
+                        'saídas ${brl.format(totalExpenses)} no período.',
+                    child: ExcludeSemantics(
+                      child: AspectRatio(
+                        aspectRatio: 1.8, // Proporção mais larga para gráfico de barras
+                        child: _buildBarChart(transactions),
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -397,21 +362,28 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
           // Lista detalhada de categorias
           Card(
-            color: Theme.of(context).cardColor,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             child: Padding(
-              padding: const EdgeInsets.all(16),
+              padding: AppSpacing.card,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     'Detalhamento por Categoria',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                    style: tt.titleMedium,
                   ),
                   const SizedBox(height: 12),
+                  if (sortedCategories.isEmpty)
+                    Text(
+                      'Sem despesas no período',
+                      style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
+                    ),
                   ...sortedCategories.map((cat) => ListTile(
+                        leading: Icon(Icons.circle, size: 12, color: app.categoryColor(cat)),
                         title: Text(cat),
-                        trailing: Text(_moneyFormat.format(expensesByCategory[cat])),
+                        trailing: Text(
+                          brl.format(expensesByCategory[cat]),
+                          style: AppTypography.money(tt.titleSmall),
+                        ),
                       )),
                 ],
               ),
@@ -421,27 +393,29 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
           // Resumo
           Card(
-            color: Theme.of(context).cardColor,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             child: Padding(
-              padding: const EdgeInsets.all(16),
+              padding: AppSpacing.card,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Resumo', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                  Text('Resumo', style: tt.titleMedium),
                   const SizedBox(height: 12),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       const Text('Entradas:'),
-                      Text(_moneyFormat.format(totalIncomes), style: const TextStyle(color: Colors.green)),
+                      Text('+${brl.format(totalIncomes)}',
+                          style: AppTypography.money(tt.bodyMedium)
+                              .copyWith(color: app.income)),
                     ],
                   ),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       const Text('Saídas:'),
-                      Text(_moneyFormat.format(totalExpenses), style: const TextStyle(color: Colors.red)),
+                      Text('−${brl.format(totalExpenses)}',
+                          style: AppTypography.money(tt.bodyMedium)
+                              .copyWith(color: app.expense)),
                     ],
                   ),
                   const Divider(),
@@ -449,7 +423,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       const Text('Saldo no período:'),
-                      Text(_moneyFormat.format(balance), style: TextStyle(color: balance >= 0 ? Colors.green : Colors.red)),
+                      Text(brl.format(balance),
+                          style: AppTypography.money(tt.bodyMedium)
+                              .copyWith(color: app.signed(balance))),
                     ],
                   ),
                 ],
@@ -461,26 +437,14 @@ class _ReportsScreenState extends State<ReportsScreen> {
     );
   }
 
-  Widget _buildPeriodChip(String period) {
-    final isSelected = _selectedPeriod == period;
-    return GestureDetector(
-      onTap: () => _setPeriod(period),
-      child: Container(
-        margin: const EdgeInsets.only(left: 4),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        decoration: BoxDecoration(
-          color: isSelected ? Colors.blue : Theme.of(context).colorScheme.surface,
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: Text(
-          period,
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-            color: isSelected ? Colors.white : Theme.of(context).textTheme.bodyMedium?.color,
-          ),
-        ),
-      ),
+  Widget _legendDot(Color color, String label, TextTheme tt) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(Icons.circle, size: 12, color: color),
+        const SizedBox(width: AppSpacing.xs),
+        Text(label, style: tt.bodySmall),
+      ],
     );
   }
 
@@ -489,9 +453,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
     if (total == 0) {
       return const Center(child: Text('Sem dados'));
     }
-    final colors = [
-      Colors.blue, Colors.orange, Colors.green, Colors.purple, Colors.red, Colors.teal, Colors.brown
-    ];
+    final app = AppColors.of(context);
+    final colors = data.keys.map(app.categoryColor).toList();
     return LayoutBuilder(
       builder: (context, constraints) {
         final size = (constraints.maxHeight < constraints.maxWidth ? constraints.maxHeight : constraints.maxWidth) * 0.6;
@@ -511,9 +474,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 child: Container(
                   margin: EdgeInsets.all(size * 0.13),
                   child: Text(
-                    'Total\n${_moneyFormat.format(total)}',
+                    'Total\n${brl.format(total)}',
                     textAlign: TextAlign.center,
-                    style: const TextStyle(fontWeight: FontWeight.bold),
+                    style: AppTypography.money(Theme.of(context).textTheme.titleSmall),
                   ),
                 ),
               ),
@@ -554,7 +517,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  Text(_monthLabel(key), style: const TextStyle(fontSize: 10)),
+                  Text(_monthLabel(key),
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant)),
                   const SizedBox(height: 4),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -562,13 +527,13 @@ class _ReportsScreenState extends State<ReportsScreen> {
                       Container(
                         width: barWidth,
                         height: (income / maxValue) * maxBarHeight,
-                        color: Colors.green,
+                        color: AppColors.of(context).income,
                       ),
                       const SizedBox(width: 4),
                       Container(
                         width: barWidth,
                         height: (expense / maxValue) * maxBarHeight,
-                        color: Colors.red,
+                        color: AppColors.of(context).expense,
                       ),
                     ],
                   ),

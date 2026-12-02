@@ -9,6 +9,7 @@ import '../security/privacy_policy.dart';
 import '../security/security_service.dart';
 import '../services/account_deletion_service.dart';
 import '../services/session_service.dart';
+import '../theme/app_theme.dart';
 import '../widgets/responsive.dart';
 import 'welcome_screen.dart';
 
@@ -22,6 +23,7 @@ class PrivacyScreen extends StatelessWidget {
   Future<void> _delete(BuildContext context) async {
     final navigator = Navigator.of(context);
     final messenger = ScaffoldMessenger.of(context);
+    final navContext = navigator.context;
     final transactions = Provider.of<TransactionModel>(context, listen: false);
     final goals = Provider.of<FinancialGoalModel>(context, listen: false);
     final investments = Provider.of<InvestmentModel>(context, listen: false);
@@ -44,6 +46,8 @@ class PrivacyScreen extends StatelessWidget {
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
+            style: TextButton.styleFrom(
+                foregroundColor: Theme.of(context).colorScheme.error),
             child: const Text('Continuar'),
           ),
         ],
@@ -74,26 +78,28 @@ class PrivacyScreen extends StatelessWidget {
         (route) => false,
       );
       messenger.showSnackBar(
-          const SnackBar(content: Text('Conta e dados excluídos.')));
+          appSnackBar(navContext, 'Conta e dados excluídos.'));
     } catch (_) {
-      messenger.showSnackBar(const SnackBar(
-        content: Text('Não foi possível excluir a conta. Tente novamente.'),
-        backgroundColor: Colors.red,
+      messenger.showSnackBar(appSnackBar(
+        navContext,
+        'Não foi possível excluir a conta. Tente novamente.',
+        kind: AppFeedback.error,
       ));
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(title: const Text('Privacidade')),
       body: ResponsiveCenter(
         maxWidth: 720,
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(AppSpacing.lg),
           children: [
             const PrivacySummary(),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton(
@@ -103,9 +109,9 @@ class PrivacyScreen extends StatelessWidget {
             ),
             const Divider(height: 32),
             ListTile(
-              leading: const Icon(Icons.delete_forever, color: Colors.red),
-              title: const Text('Excluir conta e dados',
-                  style: TextStyle(color: Colors.red)),
+              leading: Icon(Icons.delete_forever, color: cs.error),
+              title: Text('Excluir conta e dados',
+                  style: TextStyle(color: cs.error)),
               subtitle: const Text(
                   'Apaga sua conta e os dados deste aparelho. '
                   'Arquivos já exportados não são apagados.'),
@@ -144,12 +150,12 @@ class _TypeToConfirmDialogState extends State<_TypeToConfirmDialog> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text('Digite EXCLUIR para apagar a conta e os dados.'),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.md),
           TextField(
             controller: _ctrl,
             autofocus: true,
             textCapitalization: TextCapitalization.characters,
-            decoration: const InputDecoration(border: OutlineInputBorder()),
+            decoration: const InputDecoration(),
             onChanged: (_) => setState(() {}),
           ),
         ],
@@ -161,7 +167,8 @@ class _TypeToConfirmDialogState extends State<_TypeToConfirmDialog> {
         ),
         TextButton(
           onPressed: ok ? () => Navigator.pop(context, true) : null,
-          style: TextButton.styleFrom(foregroundColor: Colors.red),
+          style: TextButton.styleFrom(
+              foregroundColor: Theme.of(context).colorScheme.error),
           child: const Text('Excluir'),
         ),
       ],

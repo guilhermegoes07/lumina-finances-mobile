@@ -5,6 +5,7 @@ import '../models/transaction.dart';
 import '../services/database_service.dart';
 import '../widgets/responsive.dart';
 import '../utils/money.dart';
+import '../theme/app_theme.dart';
 
 class TransactionScreen extends StatefulWidget {
   final Transaction? transaction;
@@ -156,14 +157,10 @@ class _TransactionScreenState extends State<TransactionScreen> {
   @override
   Widget build(BuildContext context) {
     final categories = _transactionType == 'expense' ? _expenseCategories : _incomeCategories;
-    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
-    final textStyle = TextStyle(
-      fontWeight: FontWeight.bold,
-      fontSize: 16,
-      color: isDarkMode ? Colors.white : Colors.black87,
-    );
-    final borderColor = isDarkMode ? Colors.grey[700] : Colors.grey[400];
-    
+    final tt = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
+    final dateLabel = DateFormat('dd MMM, yyyy', 'pt_BR').format(_selectedDate);
+
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.onboarding
@@ -182,17 +179,15 @@ class _TransactionScreenState extends State<TransactionScreen> {
       body: ResponsiveCenter(maxWidth: 720, child: Form(
         key: _formKey,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16.0),
+          padding: const EdgeInsets.all(AppSpacing.lg),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               if (widget.onboarding) ...[
                 const Text('Pode ser o café de hoje. Leva 10 segundos.'),
-                const SizedBox(height: 16),
+                const SizedBox(height: AppSpacing.lg),
               ],
-              // Tipo da transação. SegmentedButton usa as cores do
-              // colorScheme: antes a aba selecionada usava primaryColor, que
-              // no Material 3 escuro é igual ao fundo e sumia.
+              // Tipo da transação.
               SizedBox(
                 width: double.infinity,
                 child: SegmentedButton<String>(
@@ -213,53 +208,35 @@ class _TransactionScreenState extends State<TransactionScreen> {
                   onSelectionChanged: (sel) => _selectType(sel.first),
                 ),
               ),
-              
-              const SizedBox(height: 24),
-              
+
+              const SizedBox(height: AppSpacing.xl),
+
               // Título
-              Text(
-                'Título',
-                style: textStyle,
-              ),
-              const SizedBox(height: 8),
               TextFormField(
                 controller: _titleController,
                 textCapitalization: TextCapitalization.sentences,
                 maxLength: 80,
-                decoration: InputDecoration(
+                decoration: const InputDecoration(
+                  labelText: 'Título',
                   hintText: 'Ex.: Mercado, Uber, Aluguel',
                   counterText: '',
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
                 ),
                 validator: (value) => (value == null || value.trim().isEmpty)
                     ? 'Dê um nome para a transação'
                     : null,
               ),
 
-              const SizedBox(height: 24),
+              const SizedBox(height: AppSpacing.lg),
 
               // Valor
-              Text(
-                'Valor',
-                style: textStyle,
-              ),
-              const SizedBox(height: 8),
               TextFormField(
                 controller: _amountController,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                decoration: InputDecoration(
+                style: AppTypography.money(tt.bodyLarge),
+                decoration: const InputDecoration(
+                  labelText: 'Valor',
                   hintText: '0,00',
                   prefixText: 'R\$ ',
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    borderSide: BorderSide(color: borderColor!),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    borderSide: BorderSide(color: borderColor),
-                  ),
                 ),
                 validator: (value) {
                   if (value == null || value.isEmpty) {
@@ -278,56 +255,17 @@ class _TransactionScreenState extends State<TransactionScreen> {
                   return null;
                 },
               ),
-              
-              const SizedBox(height: 16),
-              
+
+              const SizedBox(height: AppSpacing.lg),
+
               // Categoria
-              Text(
-                'Categoria',
-                style: textStyle,
-              ),
-              const SizedBox(height: 8),
-              Theme(
-                // Sobrescrever o tema para itens de dropdown selecionados
-                data: Theme.of(context).copyWith(
-                  canvasColor: Theme.of(context).scaffoldBackgroundColor,
-                  // Melhorar visibilidade do item selecionado
-                  textSelectionTheme: TextSelectionTheme.of(context).copyWith(
-                    selectionColor: isDarkMode ? Colors.blue[800] : Colors.blue[100],
-                  ),
-                ),
-                child: DropdownButtonFormField<String>(
+              DropdownButtonFormField<String>(
                 value: categories.contains(_selectedCategory) ? _selectedCategory : (categories.isNotEmpty ? categories.first : null),
-                decoration: InputDecoration(
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                      borderSide: BorderSide(color: borderColor),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      borderSide: BorderSide(color: borderColor),
-                    ),
-                    filled: true,
-                    fillColor: isDarkMode ? Colors.grey[900] : Colors.white,
-                  ),
-                  dropdownColor: isDarkMode ? Colors.grey[850] : Colors.white,
-                  style: TextStyle(
-                    color: isDarkMode ? Colors.white : Colors.black87,
-                    fontSize: 14,
-                  ),
-                  icon: Icon(
-                    Icons.arrow_drop_down,
-                    color: isDarkMode ? Colors.white70 : Colors.black54,
-                ),
+                decoration: const InputDecoration(labelText: 'Categoria'),
                 items: categories.map((category) {
                   return DropdownMenuItem(
                     value: category,
-                      child: Text(
-                        category,
-                        style: TextStyle(
-                          color: isDarkMode ? Colors.white : Colors.black87,
-                        ),
-                      ),
+                    child: Text(category),
                   );
                 }).toList(),
                 onChanged: (value) {
@@ -341,249 +279,113 @@ class _TransactionScreenState extends State<TransactionScreen> {
                   }
                   return null;
                 },
-                ),
               ),
-              
-              const SizedBox(height: 16),
-              
+
+              const SizedBox(height: AppSpacing.lg),
+
               // Data
-              Text(
-                'Data',
-                style: textStyle,
-              ),
-              const SizedBox(height: 8),
-              InkWell(
-                onTap: () async {
-                  final date = await showDatePicker(
-                    context: context,
-                    initialDate: _selectedDate,
-                    firstDate: DateTime(1900),
-                    lastDate: DateTime(2030),
-                    builder: (context, child) {
-                      return Theme(
-                        data: isDarkMode
-                            ? ThemeData.dark().copyWith(
-                                colorScheme: const ColorScheme.dark(
-                                  primary: Colors.blue,
-                                  onPrimary: Colors.white,
-                                  surface: Color(0xFF303030),
-                                  onSurface: Colors.white,
-                                ),
-                              )
-                            : ThemeData.light(),
-                        child: child!,
-                      );
-                    },
-                  );
-                  if (date != null) {
-                    setState(() {
-                      _selectedDate = date;
-                    });
-                  }
-                },
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
-                  decoration: BoxDecoration(
-                    border: Border.all(color: borderColor),
-                    borderRadius: BorderRadius.circular(8),
-                    color: isDarkMode ? Colors.grey[900] : Colors.white,
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        DateFormat('dd MMM, yyyy', 'pt_BR').format(_selectedDate),
-                        style: TextStyle(
-                          fontSize: 16,
-                          color: isDarkMode ? Colors.white : Colors.black87,
-                        ),
-                      ),
-                      Icon(
-                        Icons.calendar_today,
-                        color: isDarkMode ? Colors.white70 : Colors.black54,
-                      ),
-                    ],
+              Semantics(
+                button: true,
+                label: 'Data da transação: $dateLabel. Toque para alterar',
+                excludeSemantics: true,
+                child: InkWell(
+                  borderRadius: AppRadius.mdAll,
+                  onTap: () async {
+                    final date = await showDatePicker(
+                      context: context,
+                      initialDate: _selectedDate,
+                      firstDate: DateTime(1900),
+                      lastDate: DateTime(2030),
+                    );
+                    if (date != null) {
+                      setState(() {
+                        _selectedDate = date;
+                      });
+                    }
+                  },
+                  child: InputDecorator(
+                    decoration: const InputDecoration(
+                      labelText: 'Data',
+                      suffixIcon: Icon(Icons.calendar_today),
+                    ),
+                    child: Text(dateLabel, style: tt.bodyLarge),
                   ),
                 ),
               ),
-              
-              const SizedBox(height: 16),
-              
+
+              const SizedBox(height: AppSpacing.lg),
+
               // Descrição
-              Text(
-                'Descrição (opcional)',
-                style: textStyle,
-              ),
-              const SizedBox(height: 8),
               TextFormField(
                 controller: _descriptionController,
-                decoration: InputDecoration(
+                decoration: const InputDecoration(
+                  labelText: 'Descrição (opcional)',
                   hintText: 'Algum detalhe para lembrar depois',
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    borderSide: BorderSide(color: borderColor),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    borderSide: BorderSide(color: borderColor),
-                  ),
-                  filled: true,
-                  fillColor: isDarkMode ? Colors.grey[900] : Colors.white,
-                ),
-                style: TextStyle(
-                  color: isDarkMode ? Colors.white : Colors.black87,
                 ),
                 maxLines: 3,
               ),
-              
-              const SizedBox(height: 16),
-              
+
+              const SizedBox(height: AppSpacing.lg),
+
               // Transação recorrente
               Row(
                 children: [
-                  Theme(
-                    data: Theme.of(context).copyWith(
-                      checkboxTheme: CheckboxThemeData(
-                        fillColor: MaterialStateProperty.resolveWith<Color>((states) {
-                          if (states.contains(MaterialState.selected)) {
-                            return Theme.of(context).primaryColor;
-                          }
-                          return isDarkMode ? Colors.grey[700]! : Colors.grey[300]!;
-                        }),
-                        checkColor: MaterialStateProperty.all(Colors.white),
-                      ),
-                    ),
-                    child: Checkbox(
-                    value: _isRecurring,
-                    onChanged: (value) {
-                      setState(() {
-                        _isRecurring = value!;
-                      });
-                    },
-                  ),
-                  ),
-                  Text(
-                    'Transação recorrente',
-                    style: TextStyle(
-                      color: isDarkMode ? Colors.white : Colors.black87,
+                  Expanded(
+                    child: CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      controlAffinity: ListTileControlAffinity.leading,
+                      title: const Text('Transação recorrente'),
+                      value: _isRecurring,
+                      onChanged: (value) {
+                        setState(() {
+                          _isRecurring = value!;
+                        });
+                      },
                     ),
                   ),
                   IconButton(
-                    icon: Icon(
-                      Icons.info_outline,
-                      size: 16,
-                      color: isDarkMode ? Colors.white70 : Colors.black54,
-                    ),
+                    tooltip: 'O que é recorrência',
+                    icon: const Icon(Icons.info_outline, size: 20),
                     onPressed: () {
                       // Mostrar informações sobre transações recorrentes
                     },
                   ),
                 ],
               ),
-              
+
               if (_isRecurring) ...[
-                const SizedBox(height: 8),
-                Theme(
-                  // Sobrescrever o tema para dropdown de frequência
-                  data: Theme.of(context).copyWith(
-                    canvasColor: Theme.of(context).scaffoldBackgroundColor,
-                  ),
-                  child: DropdownButtonFormField<String>(
+                const SizedBox(height: AppSpacing.sm),
+                DropdownButtonFormField<String>(
                   value: _recurrenceFrequency,
-                  decoration: InputDecoration(
-                    labelText: 'Frequência',
-                      labelStyle: TextStyle(
-                        color: isDarkMode ? Colors.white70 : Colors.black54,
-                      ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                        borderSide: BorderSide(color: borderColor),
-                  ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: BorderSide(color: borderColor),
-                      ),
-                      filled: true,
-                      fillColor: isDarkMode ? Colors.grey[900] : Colors.white,
-                    ),
-                    dropdownColor: isDarkMode ? Colors.grey[850] : Colors.white,
-                    style: TextStyle(
-                      color: isDarkMode ? Colors.white : Colors.black87,
-                      fontSize: 14,
-                    ),
-                    icon: Icon(
-                      Icons.arrow_drop_down,
-                      color: isDarkMode ? Colors.white70 : Colors.black54,
-                    ),
-                    items: [
-                      DropdownMenuItem(
-                        value: 'daily',
-                        child: Text(
-                          'Diária',
-                          style: TextStyle(
-                            color: isDarkMode ? Colors.white : Colors.black87,
-                          ),
-                        ),
-                      ),
-                      DropdownMenuItem(
-                        value: 'weekly',
-                        child: Text(
-                          'Semanal',
-                          style: TextStyle(
-                            color: isDarkMode ? Colors.white : Colors.black87,
-                          ),
-                        ),
-                      ),
-                      DropdownMenuItem(
-                        value: 'monthly',
-                        child: Text(
-                          'Mensal',
-                          style: TextStyle(
-                            color: isDarkMode ? Colors.white : Colors.black87,
-                          ),
-                        ),
-                      ),
-                      DropdownMenuItem(
-                        value: 'yearly',
-                        child: Text(
-                          'Anual',
-                          style: TextStyle(
-                            color: isDarkMode ? Colors.white : Colors.black87,
-                          ),
-                        ),
-                      ),
+                  decoration: const InputDecoration(labelText: 'Frequência'),
+                  items: const [
+                    DropdownMenuItem(value: 'daily', child: Text('Diária')),
+                    DropdownMenuItem(value: 'weekly', child: Text('Semanal')),
+                    DropdownMenuItem(value: 'monthly', child: Text('Mensal')),
+                    DropdownMenuItem(value: 'yearly', child: Text('Anual')),
                   ],
                   onChanged: (value) {
                     setState(() {
                       _recurrenceFrequency = value!;
                     });
                   },
-                  ),
                 ),
               ],
-              
-              const SizedBox(height: 24),
-              
+
+              const SizedBox(height: AppSpacing.xl),
+
               // Botão de salvar
               SizedBox(
                 width: double.infinity,
-                height: 50,
                 child: ElevatedButton(
                   onPressed: _isLoading ? null : _submitForm,
-                  style: ElevatedButton.styleFrom(
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    backgroundColor: Theme.of(context).colorScheme.primary,
-                    foregroundColor: Theme.of(context).colorScheme.onPrimary,
-                  ),
                   child: _isLoading
                       ? SizedBox(
                           width: 20,
                           height: 20,
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
-                            color: Theme.of(context).colorScheme.onPrimary,
+                            color: cs.onSurface.withValues(alpha: 0.38),
                           ),
                         )
                       : Text(
@@ -592,7 +394,6 @@ class _TransactionScreenState extends State<TransactionScreen> {
                               : (widget.transaction?.id != null
                                   ? 'Salvar alterações'
                                   : 'Adicionar Transação'),
-                          style: const TextStyle(fontSize: 16),
                         ),
                 ),
               ),
