@@ -109,7 +109,7 @@ void main() {
 
   group('resolveYear', () {
     test('usa o período do extrato', () {
-      final d = PartialDate(15, 11);
+      const d = PartialDate(15, 11);
       expect(
         resolveDate(d, periodStart: DateTime(2025, 11, 1), periodEnd: DateTime(2025, 11, 30)),
         DateTime(2025, 11, 15),
@@ -119,19 +119,19 @@ void main() {
     test('virada dez→jan dentro do período', () {
       final start = DateTime(2026, 12, 15);
       final end = DateTime(2027, 1, 14);
-      expect(resolveDate(PartialDate(28, 12), periodStart: start, periodEnd: end), DateTime(2026, 12, 28));
-      expect(resolveDate(PartialDate(3, 1), periodStart: start, periodEnd: end), DateTime(2027, 1, 3));
+      expect(resolveDate(const PartialDate(28, 12), periodStart: start, periodEnd: end), DateTime(2026, 12, 28));
+      expect(resolveDate(const PartialDate(3, 1), periodStart: start, periodEnd: end), DateTime(2027, 1, 3));
     });
 
     test('sem período: data mais recente que não passa de hoje', () {
       final today = DateTime(2027, 1, 5);
-      expect(resolveDate(PartialDate(20, 12), today: today), DateTime(2026, 12, 20));
-      expect(resolveDate(PartialDate(2, 1), today: today), DateTime(2027, 1, 2));
+      expect(resolveDate(const PartialDate(20, 12), today: today), DateTime(2026, 12, 20));
+      expect(resolveDate(const PartialDate(2, 1), today: today), DateTime(2027, 1, 2));
     });
 
     test('ano explícito é respeitado; 29/02 em ano não bissexto devolve null', () {
-      expect(resolveDate(PartialDate(1, 2, 2024), today: DateTime(2026)), DateTime(2024, 2, 1));
-      expect(resolveDate(PartialDate(29, 2), periodEnd: DateTime(2026, 3, 10)), isNull);
+      expect(resolveDate(const PartialDate(1, 2, 2024), today: DateTime(2026)), DateTime(2024, 2, 1));
+      expect(resolveDate(const PartialDate(29, 2), periodEnd: DateTime(2026, 3, 10)), isNull);
     });
   });
 

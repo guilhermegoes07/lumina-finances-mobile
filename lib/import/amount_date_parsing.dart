@@ -222,9 +222,11 @@ const _monthAlt =
 final _isoDate = RegExp(r'^(\d{4})-(\d{1,2})-(\d{1,2})(?:[t ].*)?$');
 final _numFull = RegExp(r'^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})$');
 final _numShort = RegExp(r'^(\d{2})[/.-](\d{2})$');
-final _named = RegExp(
-    r'^(\d{1,2})(?:\s+de\s+|\s*/\s*|\s*-\s*|\s+)(' + _monthAlt + r')\.?'
-    r'(?:(?:\s+de\s+|\s*/\s*|\s*-\s*|\s+)(\d{4}))?$');
+final _named = RegExp([
+  r'^(\d{1,2})(?:\s+de\s+|\s*/\s*|\s*-\s*|\s+)(',
+  _monthAlt,
+  r')\.?(?:(?:\s+de\s+|\s*/\s*|\s*-\s*|\s+)(\d{4}))?$',
+].join());
 
 int _daysInMonth(int year, int month) => DateTime.utc(year, month + 1, 0).day;
 
@@ -363,13 +365,13 @@ DateTime? parseDateWithFormat(String input, String format) {
   return DateTime(y, mo, d);
 }
 
-const _dateInText = r'(\d{1,2}[/.-]\d{1,2}(?:[/.-](?:\d{4}|\d{2}))?'
-    r'|\d{1,2}(?:\s+de\s+|\s*/\s*|\s+)(?:' + _monthAlt + r')\.?'
-    r'(?:(?:\s+de\s+|\s*/\s*|\s+)\d{4})?)';
+final _dateInText = [
+  r'(\d{1,2}[/.-]\d{1,2}(?:[/.-](?:\d{4}|\d{2}))?|\d{1,2}(?:\s+de\s+|\s*/\s*|\s+)(?:',
+  _monthAlt,
+  r')\.?(?:(?:\s+de\s+|\s*/\s*|\s+)\d{4})?)',
+].join();
 
-final _rangeRe = RegExp(
-  r'(?:^|[^\d])' + _dateInText + r'\s*(?:a|ate|as|-)\s*' + _dateInText + r'(?![\d])',
-);
+final _rangeRe = RegExp('(?:^|[^\\d])$_dateInText\\s*(?:a|ate|as|-)\\s*$_dateInText(?![\\d])');
 
 /// Procura um intervalo de datas numa linha ("01/11/2026 a 30/11/2026",
 /// "TRANSAÇÕES DE 03 OUT A 03 NOV", "01 DE NOVEMBRO DE 2026 a 30 DE ...").
@@ -383,7 +385,7 @@ final _rangeRe = RegExp(
   return null;
 }
 
-final _anyDate = RegExp(r'(?:^|[^\d])' + _dateInText + r'(?![\d])');
+final _anyDate = RegExp('(?:^|[^\\d])$_dateInText(?![\\d])');
 
 /// Todas as datas legíveis de uma linha, na ordem em que aparecem.
 List<PartialDate> findDates(String line) {

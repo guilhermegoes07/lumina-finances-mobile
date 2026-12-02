@@ -36,13 +36,16 @@ int _cents(double v) => (v * 100).round();
 
 /// Conta corrente: saldo anterior + soma dos movimentos = saldo final.
 /// Cartão: soma das compras − pagamentos/estornos = total da fatura
-/// (compras são negativas no contrato, então é −soma dos valores).
+/// (compras são negativas no contrato, então é −soma dos valores), somando
+/// [ParsedStatement.previousBalance] quando impresso (o pagamento da fatura
+/// anterior aparece entre os lançamentos).
 /// Sem os saldos/total necessários, devolve `checked: false`.
 ReconciliationResult reconcile(ParsedStatement s, {double tolerance = 0.01}) {
   final sum = s.entries.fold<int>(0, (a, e) => a + _cents(e.amount));
   final tol = _cents(tolerance);
   if (s.kind == StatementKind.creditCard) {
-    final found = -sum;
+    final prev = s.previousBalance;
+    final found = (prev == null ? 0 : _cents(prev)) - sum;
     final total = s.closingBalance;
     if (total == null) {
       return ReconciliationResult(checked: false, ok: false, expected: 0, found: found / 100, difference: 0);

@@ -58,6 +58,19 @@ void main() {
       expect(r.found, closeTo(111.45, 1e-9));
     });
 
+    test('fatura anterior entra na conta quando o pagamento dela está nos lançamentos', () {
+      final st = ParsedStatement(
+        source: StatementSource.pdfText,
+        kind: StatementKind.creditCard,
+        previousBalance: 900,
+        closingBalance: 375.95,
+        entries: [_e(-385.95), _e(900), _e(10)],
+      );
+      final r = reconcile(st);
+      expect(r.ok, isTrue, reason: '$r');
+      expect(r.found, closeTo(375.95, 1e-9));
+    });
+
     test('fatura com diferença e fatura sem total', () {
       final st = ParsedStatement(
         source: StatementSource.pdfText,
