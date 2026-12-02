@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<?OFX OFXHEADER="200" VERSION="220" SECURITY="NONE" OLDFILEUID="NONE" NEWFILEUID="NONE"?>
+<OFX>
+  <SIGNONMSGSRSV1>
+    <SONRS>
+      <STATUS><CODE>0</CODE><SEVERITY>INFO</SEVERITY></STATUS>
+      <DTSERVER>20261203120000[-3:BRT]</DTSERVER>
+      <LANGUAGE>POR</LANGUAGE>
+    </SONRS>
+  </SIGNONMSGSRSV1>
+  <CREDITCARDMSGSRSV1>
+    <CCSTMTTRNRS>
+      <TRNUID>1</TRNUID>
+      <STATUS><CODE>0</CODE><SEVERITY>INFO</SEVERITY></STATUS>
+      <CCSTMTRS>
+        <CURDEF>BRL</CURDEF>
+        <CCACCTFROM><ACCTID>9999000011119876</ACCTID></CCACCTFROM>
+        <BANKTRANLIST>
+          <DTSTART>20261103</DTSTART>
+          <DTEND>20261203</DTEND>
+          <STMTTRN>
+            <TRNTYPE>DEBIT</TRNTYPE>
+            <DTPOSTED>20261105000000[-3:BRT]</DTPOSTED>
+            <TRNAMT>-23.45</TRNAMT>
+            <FITID>cc-001</FITID>
+            <MEMO>Uber *Trip Teste</MEMO>
+          </STMTTRN>
+          <STMTTRN>
+            <TRNTYPE>DEBIT</TRNTYPE>
+            <DTPOSTED>20261110000000[-3:BRT]</DTPOSTED>
+            <TRNAMT>-100.00</TRNAMT>
+            <FITID>cc-002</FITID>
+            <MEMO>Loja Ficticia - Parcela 3/10</MEMO>
+          </STMTTRN>
+          <STMTTRN>
+            <TRNTYPE>CREDIT</TRNTYPE>
+            <DTPOSTED>20261112000000[-3:BRT]</DTPOSTED>
+            <TRNAMT>500.00</TRNAMT>
+            <FITID>cc-003</FITID>
+            <MEMO>Pagamento recebido</MEMO>
+          </STMTTRN>
+          <STMTTRN>
+            <TRNTYPE>DEBIT</TRNTYPE>
+            <DTPOSTED>20261120000000[-3:BRT]</DTPOSTED>
+            <TRNAMT>-12.00</TRNAMT>
+            <FITID>cc-004</FITID>
+            <MEMO>Café da Esquina Fictício</MEMO>
+          </STMTTRN>
+        </BANKTRANLIST>
+        <LEDGERBAL>
+          <BALAMT>-135.45</BALAMT>
+          <DTASOF>20261203</DTASOF>
+        </LEDGERBAL>
+      </CCSTMTRS>
+    </CCSTMTTRNRS>
+  </CREDITCARDMSGSRSV1>
+</OFX>

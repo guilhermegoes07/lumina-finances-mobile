@@ -152,6 +152,14 @@ class ParsedStatement {
   /// Avisos para o usuário (linhas que não deu para ler, ano deduzido etc.).
   final List<String> warnings;
 
+  /// Cartão: data de vencimento da fatura, quando impressa.
+  final DateTime? dueDate;
+
+  /// Cartão: saldo da fatura anterior impresso no resumo ("Fatura
+  /// anterior"). Entra na conciliação porque o pagamento dela aparece entre
+  /// os lançamentos: total = anterior + compras − pagamentos/estornos.
+  final double? previousBalance;
+
   const ParsedStatement({
     required this.source,
     required this.entries,
@@ -163,5 +171,7 @@ class ParsedStatement {
     this.openingBalance,
     this.closingBalance,
     this.warnings = const [],
+    this.dueDate,
+    this.previousBalance,
   });
 }
